@@ -1,12 +1,14 @@
 <!-- PartialGuru.html — Shell Sidebar Modern untuk Guru & Admin -->
 <section id="staffShell" class="staff-shell hidden">
+  <div id="sidebarBackdrop" class="sidebar-backdrop hidden no-print" onclick="toggleSidebar(false)"></div>
   <aside id="staffSidebar" class="sidebar no-print">
     <div class="sidebar-brand">
-      <svg width="38" height="38"><use href="#ms-logo"></use></svg>
-      <div>
-        <div style="font-family:var(--font-display);font-weight:800;font-size:1.15rem;color:#fff;line-height:1.1;">MathSmart</div>
-        <div id="staffRoleLabel" style="font-size:0.75rem;color:#93c5fd;font-weight:700;">Ruang Mengajar</div>
+      <svg width="36" height="36" style="flex-shrink:0;"><use href="#ms-logo"></use></svg>
+      <div style="min-width:0;">
+        <div style="font-family:var(--font-display);font-weight:800;font-size:1.12rem;color:#fff;line-height:1.1;">MathSmart</div>
+        <div id="staffRoleLabel" style="font-size:0.74rem;color:#93c5fd;font-weight:700;">Ruang Mengajar</div>
       </div>
+      <button type="button" class="sidebar-close-btn" onclick="toggleSidebar(false)" aria-label="Tutup menu">✕</button>
     </div>
     <nav id="staffNav" class="sidebar-nav"></nav>
     <div class="sidebar-footer">
@@ -23,12 +25,12 @@
 
   <div class="staff-main">
     <header class="topbar no-print">
-      <div class="flex items-center gap-1">
+      <div class="topbar-left">
         <button class="btn btn-sm btn-outline mobile-menu-btn" onclick="toggleSidebar()"><svg class="ic"><use href="#ic-menu"></use></svg> Menu</button>
-        <h2 id="staffPageTitle" style="margin:0;font-size:1.18rem;">Dashboard</h2>
+        <h2 id="staffPageTitle">Dashboard</h2>
       </div>
-      <div class="flex items-center gap-1">
-        <button class="btn btn-sm btn-outline" onclick="refreshActiveView()" title="Segarkan data halaman ini"><svg class="ic"><use href="#ic-refresh"></use></svg> Segarkan</button>
+      <div class="topbar-right">
+        <button class="btn btn-sm btn-outline" onclick="refreshActiveView()" title="Segarkan data halaman ini"><svg class="ic"><use href="#ic-refresh"></use></svg><span class="hide-xs"> Segarkan</span></button>
         <span id="staffUserBadge" class="pill pill-purple">Guru</span>
       </div>
     </header>

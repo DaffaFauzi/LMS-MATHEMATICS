@@ -158,7 +158,24 @@
 
   function formatDateShort(iso) {
     if (!iso) return '-';
+    try {
+      var d = new Date(iso);
+      if (!isNaN(d.getTime()) && String(iso).indexOf('T') >= 0) {
+        return d.toLocaleString('id-ID', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+      }
+    } catch (e) {}
     return String(iso).slice(0, 16).replace('T', ' ');
+  }
+
+  function formatDateIndo(val) {
+    if (!val) return '-';
+    try {
+      var d = new Date(val);
+      if (!isNaN(d.getTime())) {
+        return d.toLocaleDateString('id-ID', { day: '2-digit', month: 'short', year: 'numeric' });
+      }
+    } catch (e) {}
+    return String(val);
   }
 
   function kategoriLabel(k) {
@@ -1101,7 +1118,7 @@
       if (!rows.length) html += '<div class="card"><p class="muted">Belum ada pengumuman.</p></div>';
       rows.forEach(function (a) {
         html += '<div class="card mb-1">' +
-          '<div class="flex justify-between items-center mb-1"><strong>' + (a.penting ? ic('star') : ic('megaphone')) + ' ' + esc(a.judul) + '</strong><span class="small muted">' + esc(a.tgl_publikasi) + '</span></div>' +
+          '<div class="flex justify-between items-center mb-1"><strong>' + (a.penting ? ic('star') : ic('megaphone')) + ' ' + esc(a.judul) + '</strong><span class="small muted">' + esc(formatDateIndo(a.tgl_publikasi)) + '</span></div>' +
           '<p style="margin:0;">' + esc(a.isi) + '</p>' +
         '</div>';
       });
@@ -1112,8 +1129,13 @@
   // =========================================================================
   // ANTARMUKA GURU & ADMIN (DIREKTUR MENU SESUAI HAK AKSES)
   // =========================================================================
-  function toggleSidebar() {
-    document.getElementById('staffSidebar').classList.toggle('open');
+  function toggleSidebar(forceOpen) {
+    var sb = document.getElementById('staffSidebar');
+    var bd = document.getElementById('sidebarBackdrop');
+    if (!sb) return;
+    var nextOpen = forceOpen === undefined ? !sb.classList.contains('open') : Boolean(forceOpen);
+    sb.classList.toggle('open', nextOpen);
+    if (bd) bd.classList.toggle('hidden', !nextOpen);
   }
 
   function hasStaffPerm(key) {
@@ -1180,7 +1202,7 @@
   function openStaffView(view, param) {
     APP.activeStaffView = view;
     destroyCharts();
-    document.getElementById('staffSidebar').classList.remove('open');
+    toggleSidebar(false);
     document.querySelectorAll('#staffSidebar .nav-item[data-stview]').forEach(function (b) {
       b.classList.toggle('active', b.getAttribute('data-stview') === view);
     });
@@ -1257,7 +1279,7 @@
         html += '<p class="muted mb-0">Belum ada pengumuman.</p>';
       } else {
         d.announcements.slice(0, 3).forEach(function (a) {
-          html += '<div class="card-soft mb-1"><strong>' + (a.penting ? (ic('star') + ' ') : '') + esc(a.judul) + '</strong> <span class="small muted">(' + esc(a.tgl_publikasi) + ')</span><div class="small mt-1">' + esc(a.isi) + '</div></div>';
+          html += '<div class="card-soft mb-1"><strong>' + (a.penting ? (ic('star') + ' ') : '') + esc(a.judul) + '</strong> <span class="small muted">(' + esc(formatDateIndo(a.tgl_publikasi)) + ')</span><div class="small mt-1">' + esc(a.isi) + '</div></div>';
         });
       }
       html += '</div>';
@@ -2063,7 +2085,7 @@
       rows.forEach(function (a) {
         html += '<div class="card mb-1 flex justify-between items-start gap-1">' +
           '<div><strong>' + (a.penting ? (ic('star') + ' ') : '') + esc(a.judul) + '</strong> <span class="pill small">' + esc(a.kelas_id) + '</span>' +
-          '<div class="small muted">' + esc(a.tgl_publikasi) + '</div><p style="margin:6px 0 0;">' + esc(a.isi) + '</p></div>' +
+          '<div class="small muted">' + esc(formatDateIndo(a.tgl_publikasi)) + '</div><p style="margin:6px 0 0;">' + esc(a.isi) + '</p></div>' +
           '<button class="btn btn-sm btn-danger" onclick="deleteAnnouncement(\'' + esc(a.id) + '\')">Hapus</button>' +
         '</div>';
       });
