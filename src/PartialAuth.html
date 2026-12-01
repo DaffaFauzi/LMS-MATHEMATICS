@@ -1,0 +1,40 @@
+<!-- PartialAuth.html — Halaman Login Modern MathSmart -->
+<section id="viewLogin" class="login-wrap">
+  <div class="login-card view-fade">
+    <div class="flex items-center gap-2 mb-2">
+      <svg width="56" height="56" class="ms-float" style="flex-shrink:0;"><use href="#ms-logo"></use></svg>
+      <div>
+        <h1 style="margin:0;color:#1e293b;font-size:1.7rem;">MathSmart</h1>
+        <div class="muted small" style="font-weight:600;">Portal Belajar Matematika Kelas III SD</div>
+      </div>
+    </div>
+
+    <div class="login-role-pills">
+      <span class="pill"><svg class="ic"><use href="#ic-grad"></use></svg> Siswa Kelas III</span>
+      <span class="pill pill-purple"><svg class="ic"><use href="#ic-book"></use></svg> Ruang Guru</span>
+      <span class="pill pill-success"><svg class="ic"><use href="#ic-shield"></use></svg> Admin Sekolah</span>
+    </div>
+
+    <p class="muted mb-2" style="margin-top:0;">Silakan masuk menggunakan akun yang telah diberikan oleh sekolah atau wali kelas Anda.</p>
+
+    <form id="loginForm" onsubmit="return handleLoginSubmit(event)">
+      <div class="form-group">
+        <label class="form-label" for="loginUsername">Username</label>
+        <input id="loginUsername" class="form-control" type="text" autocomplete="username" placeholder="Masukkan username (misal: siswa1, guru1, admin)" required />
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="loginPassword">Kata Sandi</label>
+        <div class="input-icon-wrap">
+          <input id="loginPassword" class="form-control" type="password" autocomplete="current-password" placeholder="Masukkan kata sandi Anda" required />
+          <button type="button" class="input-toggle-btn" id="btnTogglePwd" onclick="toggleLoginPasswordVisibility()" title="Tampilkan / Sembunyikan Kata Sandi" aria-label="Tampilkan atau sembunyikan kata sandi"><svg class="ic"><use href="#ic-eye"></use></svg></button>
+        </div>
+      </div>
+      <button type="submit" class="btn btn-lg" style="width:100%;margin-top:4px;"><svg class="ic ic-lg"><use href="#ic-login"></use></svg> Masuk ke MathSmart</button>
+    </form>
+
+    <div class="card-soft mt-2 small muted" style="display:flex;align-items:flex-start;gap:8px;">
+      <svg class="ic" style="color:var(--primary);margin-top:2px;"><use href="#ic-info"></use></svg>
+      <span>Belum tahu akun atau lupa kata sandi? Hubungi <strong>Admin Sekolah</strong> atau <strong>Wali Kelas</strong> untuk mengatur ulang akses Anda.</span>
+    </div>
+  </div>
+</section>

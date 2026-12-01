@@ -1,0 +1,297 @@
+/**
+ * dev/tests.js — Suite uji otomatis menyeluruh untuk MathSmart (GAS Mock).
+ * Menguji: setupDatabase, autentikasi, isolasi siswa, pembatasan 6 akun guru (HakGuru),
+ * keamanan kunci jawaban, alur ujian (latihan/evaluasi/UTS/UAS), acak soal/pilihan,
+ * validasi timer server, koreksi manual, rekap nilai, pemantauan siswa,
+ * impor CSV, backup JSON, validasi upload, dan pencegahan kirim ganda.
+ */
+
+const assert = require('assert');
+const fs = require('fs');
+const path = require('path');
+const vm = require('vm');
+const { createGasEnvironment } = require('./gas-mock');
+
+let passed = 0;
+let failed = 0;
+
+function test(name, fn) {
+  try {
+    fn();
+    console.log(`  [PASS] ${name}`);
+    passed++;
+  } catch (err) {
+    console.error(`  [FAIL] ${name}: ${err.message}`);
+    console.error(err.stack);
+    failed++;
+  }
+}
+
+function run() {
+  console.log('=== Menjalankan Suite Uji MathSmart ===');
+  const env = createGasEnvironment();
+
+  test('1. setupDatabase membuat 20 sheet, 12 akun demo, 5 bab, 125 soal, 14 ujian', () => {
+    const res = env.call('setupDatabase');
+    assert.strictEqual(res.ok, true);
+    assert.strictEqual(res.sheets, 20);
+    assert.strictEqual(res.seededContent.bab, 5);
+    assert.strictEqual(res.seededContent.materi, 33);
+    assert.strictEqual(res.seededContent.soal, 125);
+    assert.strictEqual(res.seededContent.ujian, 14);
+    const res2 = env.call('setupDatabase');
+    assert.strictEqual(res2.seededContent.bab, 0);
+    assert.strictEqual(env.call('readSheet', 'Pengguna', true).length, 12);
+  });
+
+  const admin = env.call('apiCall', 'login', { username: 'admin', password: 'admin123' });
+  const guru1 = env.call('apiCall', 'login', { username: 'guru1', password: 'guru123' });
+  const guru3 = env.call('apiCall', 'login', { username: 'guru3', password: 'guru123' });
+  const guru4 = env.call('apiCall', 'login', { username: 'guru4', password: 'guru123' });
+  const guru6 = env.call('apiCall', 'login', { username: 'guru6', password: 'guru123' });
+  const siswa1 = env.call('apiCall', 'login', { username: 'siswa1', password: 'siswa123' });
+  const siswa4 = env.call('apiCall', 'login', { username: 'siswa4', password: 'siswa123' });
+
+  test('2. Password tidak pernah dikirim ke klien & hashing SHA-256 + salt bekerja', () => {
+    assert.strictEqual(admin.user.password_hash, undefined);
+    assert.strictEqual(admin.user.salt, undefined);
+    const users = env.call('apiCall', 'admin.getUsers', {}, admin.token);
+    assert.strictEqual(users.length, 12);
+    assert.strictEqual(users[0].password_hash, undefined);
+  });
+
+  test('3. Siswa tidak dapat mengakses endpoint Admin maupun Guru', () => {
+    assert.throws(() => env.call('apiCall', 'admin.getUsers', {}, siswa1.token), /Akses ditolak/);
+    assert.throws(() => env.call('apiCall', 'guru.getDashboard', {}, siswa1.token), /Akses ditolak/);
+    assert.throws(() => env.call('apiCall', 'guru.getRekapNilai', {}, siswa1.token), /Akses ditolak/);
+    assert.throws(() => env.call('apiCall', 'guru.saveMateri', { bab_no: 1, judul: 'Hack' }, siswa1.token), /Akses ditolak/);
+  });
+
+  test('4. Guru tidak dapat melampaui cakupan kelas, bab, atau izin fiturnya', () => {
+    assert.throws(() => env.call('apiCall', 'guru.getRekapNilai', {}, guru4.token), /Akses ditolak/);
+    assert.throws(() => env.call('apiCall', 'guru.getKoreksiQueue', {}, guru4.token), /Akses ditolak/);
+    assert.throws(() => env.call('apiCall', 'guru.saveMateri', { bab_no: 3, kelas_id: 'KLS-3A', judul: 'X' }, guru4.token), /cakupan/);
+    assert.throws(() => env.call('apiCall', 'guru.saveMateri', { bab_no: 1, kelas_id: 'KLS-3B', judul: 'X' }, guru4.token), /cakupan/);
+
+    const mat = env.call('apiCall', 'guru.saveMateri', {
+      bab_no: 1, kelas_id: 'KLS-3A', urutan: 9, judul: 'Pengayaan Bab 1', isi_html: '<p>Halo</p><script>alert(1)</script>'
+    }, guru4.token);
+    assert.ok(mat.id);
+    assert.strictEqual(mat.isi_html.includes('<script>'), false);
+
+    assert.throws(() => env.call('apiCall', 'guru.saveTugas', { kelas_id: 'KLS-3A', bab_no: 4, judul: 'T1' }, guru3.token), /izin/);
+    assert.throws(() => env.call('apiCall', 'guru.saveUjian', { kategori: 'uts', bab_no: '4', kelas_id: 'KLS-3A', judul: 'UTS' }, guru3.token), /izin/);
+    assert.throws(() => env.call('apiCall', 'guru.saveMateri', { bab_no: 1, kelas_id: 'KLS-3A', judul: 'X' }, guru6.token), /izin/);
+  });
+
+  test('5. Admin dapat mengubah hak akses guru dan efeknya langsung berlaku', () => {
+    env.call('apiCall', 'admin.saveGuruPermission', {
+      guru_id: guru4.user.id,
+      kelas_ids: ['KLS-3A'],
+      bab_ids: [1, 2],
+      izin: { materi: true, tugas: true, pengumuman: true, rekap_nilai: true }
+    }, admin.token);
+    const rekap = env.call('apiCall', 'guru.getRekapNilai', { kelasId: 'KLS-3A' }, guru4.token);
+    assert.ok(Array.isArray(rekap.rows));
+    env.call('apiCall', 'admin.saveGuruPermission', {
+      guru_id: guru4.user.id,
+      kelas_ids: ['KLS-3A'],
+      bab_ids: [1, 2],
+      izin: { materi: true, tugas: true, pengumuman: true }
+    }, admin.token);
+    assert.throws(() => env.call('apiCall', 'guru.getRekapNilai', {}, guru4.token), /Akses ditolak/);
+  });
+
+  test('6. Kunci jawaban tidak pernah bocor ke browser siswa selama ujian berjalan', () => {
+    const start = env.call('apiCall', 'siswa.startUjian', { ujianId: 'UJN-EVAL-BAB1' }, siswa1.token);
+    assert.strictEqual(start.soalList.length, 25);
+    for (const s of start.soalList) {
+      assert.strictEqual(s.kunci, undefined, 'Kunci jawaban bocor!');
+      assert.strictEqual(s.pembahasan, undefined, 'Pembahasan bocor!');
+    }
+    assert.throws(() => env.call('apiCall', 'siswa.getAttemptResult', { percobaanId: start.percobaan.id }, siswa1.token), /setelah ujian selesai/);
+    assert.throws(() => env.call('apiCall', 'siswa.saveJawaban', { percobaanId: start.percobaan.id, soalId: start.soalList[0].id, jawaban: 'A' }, siswa4.token), /tidak ditemukan/);
+  });
+
+  test('7. Dua siswa mengerjakan & mengirim ujian bersamaan tanpa bentrok dan tanpa kirim ganda', () => {
+    const st1 = env.call('apiCall', 'siswa.startUjian', { ujianId: 'UJN-EVAL-BAB1' }, siswa1.token);
+    const st4 = env.call('apiCall', 'siswa.startUjian', { ujianId: 'UJN-EVAL-BAB1' }, siswa4.token);
+    assert.notStrictEqual(st1.percobaan.id, st4.percobaan.id);
+
+    env.call('apiCall', 'siswa.saveJawaban', { percobaanId: st1.percobaan.id, soalId: 'SOL-B1-01', jawaban: 'B' }, siswa1.token);
+    env.call('apiCall', 'siswa.saveJawaban', { percobaanId: st1.percobaan.id, soalId: 'SOL-B1-16', jawaban: '709' }, siswa1.token);
+    env.call('apiCall', 'siswa.saveJawaban', { percobaanId: st4.percobaan.id, soalId: 'SOL-B1-01', jawaban: 'A' }, siswa4.token);
+
+    const sub1 = env.call('apiCall', 'siswa.submitUjian', { percobaanId: st1.percobaan.id }, siswa1.token);
+    const sub4 = env.call('apiCall', 'siswa.submitUjian', { percobaanId: st4.percobaan.id }, siswa4.token);
+
+    assert.strictEqual(sub1.percobaan.skor_otomatis, 2);
+    assert.strictEqual(sub1.percobaan.status, 'menunggu_koreksi');
+    assert.strictEqual(sub4.percobaan.skor_otomatis, 0);
+
+    assert.throws(() => env.call('apiCall', 'siswa.submitUjian', { percobaanId: st1.percobaan.id }, siswa1.token), /sudah dikumpulkan/);
+    assert.throws(() => env.call('apiCall', 'siswa.getAttemptResult', { percobaanId: st1.percobaan.id }, siswa4.token), /Akses ditolak/);
+  });
+
+  test('8. Koreksi manual guru + saran skor otomatis + cakupan kelas guru', () => {
+    const queue = env.call('apiCall', 'guru.getKoreksiQueue', {}, guru1.token);
+    assert.strictEqual(queue.some(q => q.siswa_id === siswa1.user.id), true);
+    assert.strictEqual(queue.some(q => q.siswa_id === siswa4.user.id), false);
+
+    const s1Attempt = queue.find(q => q.siswa_id === siswa1.user.id);
+    const detail = env.call('apiCall', 'guru.getAttemptForCorrection', { percobaanId: s1Attempt.percobaan_id }, guru1.token);
+    assert.strictEqual(detail.manualItems.length, 10);
+
+    const q16 = detail.manualItems.find(m => m.soal_id === 'SOL-B1-16');
+    assert.strictEqual(q16.saran.suggestedScore, 4);
+
+    const qAdmin = env.call('apiCall', 'guru.getKoreksiQueue', {}, admin.token);
+    const s4Attempt = qAdmin.find(q => q.siswa_id === siswa4.user.id);
+    assert.throws(() => env.call('apiCall', 'guru.getAttemptForCorrection', { percobaanId: s4Attempt.percobaan_id }, guru1.token), /cakupan/);
+
+    assert.throws(() => env.call('apiCall', 'guru.saveManualGrades', {
+      percobaan_id: s1Attempt.percobaan_id,
+      grades: [{ soal_id: 'SOL-B1-16', skor: 99, komentar_guru: 'Terlalu besar' }]
+    }, guru1.token), /antara 0 dan 4/);
+
+    const saved = env.call('apiCall', 'guru.saveManualGrades', {
+      percobaan_id: s1Attempt.percobaan_id,
+      grades: [
+        { soal_id: 'SOL-B1-16', skor: 4, komentar_guru: 'Tepat!' },
+        { soal_id: 'SOL-B1-21', skor: 8, komentar_guru: 'Langkah bagus.' }
+      ]
+    }, guru1.token);
+    assert.strictEqual(saved.percobaan.status, 'selesai');
+    assert.strictEqual(saved.percobaan.skor_manual, 12);
+    assert.strictEqual(saved.percobaan.nilai_akhir, 14);
+  });
+
+  test('9. Alur Tugas, Progres Materi, Gamifikasi, Leaderboard, dan Rekap Nilai', () => {
+    const tugas = env.call('apiCall', 'guru.saveTugas', {
+      kelas_id: 'KLS-3A',
+      bab_no: 1,
+      judul: 'Tugas Nilai Tempat',
+      instruksi: 'Tuliskan bentuk panjang 456.',
+      tenggat: '2026-12-31',
+      skor_maks: 100
+    }, guru1.token);
+
+    const tList4 = env.call('apiCall', 'siswa.getTugasList', {}, siswa4.token);
+    assert.strictEqual(tList4.some(t => t.id === tugas.id), false);
+
+    const sub = env.call('apiCall', 'siswa.submitTugas', { tugas_id: tugas.id, jawaban: '400 + 50 + 6' }, siswa1.token);
+    assert.ok(sub.id);
+    const graded = env.call('apiCall', 'guru.gradePengumpulan', { pengumpulan_id: sub.id, nilai: 95, komentar: 'Hebat!' }, guru1.token);
+    assert.strictEqual(graded.nilai, 95);
+
+    const mRes = env.call('apiCall', 'siswa.markMateriDone', { materiId: 'MAT-B1-1' }, siswa1.token);
+    assert.strictEqual(mRes.newlyCompleted, true);
+    assert.ok(mRes.user.poin > 0);
+
+    const rekap = env.call('apiCall', 'guru.getRekapNilai', { kelasId: 'KLS-3A' }, guru1.token);
+    const rS1 = rekap.rows.find(r => r.siswa_id === siswa1.user.id);
+    assert.strictEqual(rS1.eval_bab1, 14);
+    assert.strictEqual(rS1.avg_tugas, 95);
+
+    const lb = env.call('apiCall', 'siswa.getLeaderboard', {}, siswa1.token);
+    assert.strictEqual(lb.aktif, true);
+    assert.ok(lb.entries.length >= 1);
+  });
+
+  test('10. Acak soal/pilihan, UTS disusun dari bank soal, dan validasi timer server', () => {
+    // guru1 menyusun UTS khusus Kelas 3A Bab 1-2 dengan acak soal & acak pilihan
+    const customUjian = env.call('apiCall', 'guru.saveUjian', {
+      kategori: 'uts',
+      bab_no: '1,2',
+      kelas_id: 'KLS-3A',
+      judul: 'UTS Acak 3A',
+      durasi_menit: 1,
+      acak_soal: true,
+      acak_pilihan: true,
+      maks_percobaan: 2,
+      tampilkan_pembahasan: true,
+      status: 'aktif',
+      soalIds: ['SOL-B1-01', 'SOL-B2-01']
+    }, guru1.token);
+    assert.ok(customUjian.id);
+
+    // guru1 tidak boleh membuat UAS mencakup Bab 4 (di luar bab_ids [1,2,3])
+    assert.throws(() => env.call('apiCall', 'guru.saveUjian', {
+      kategori: 'uas', bab_no: '1,4', kelas_id: 'KLS-3A', judul: 'UAS Ilegal', soalIds: ['SOL-B1-01']
+    }, guru1.token), /cakupan/);
+
+    const st = env.call('apiCall', 'siswa.startUjian', { ujianId: customUjian.id }, siswa1.token);
+    assert.strictEqual(st.soalList.length, 2);
+    // Pastikan setiap opsi tetap punya key asli ('A'..'D')
+    const q1 = st.soalList.find(q => q.id === 'SOL-B1-01');
+    assert.strictEqual(q1.opsi.length, 4);
+    env.call('apiCall', 'siswa.saveJawaban', { percobaanId: st.percobaan.id, soalId: 'SOL-B1-01', jawaban: 'B' }, siswa1.token);
+
+    // Simulasikan waktu mulai 2 menit yang lalu agar server mendeteksi waktu habis
+    env.call('updateRowById', 'Percobaan', st.percobaan.id, {
+      mulai: new Date(Date.now() - 120 * 1000).toISOString()
+    });
+    const expiredCheck = env.call('apiCall', 'siswa.startUjian', { ujianId: customUjian.id }, siswa1.token);
+    assert.strictEqual(expiredCheck.expiredAutoSubmitted, true);
+    assert.strictEqual(expiredCheck.result.percobaan.status, 'selesai');
+    assert.strictEqual(expiredCheck.result.percobaan.skor_otomatis, 2);
+  });
+
+  test('11. Admin impor CSV, ganti password, upload file aman, dan cadangan JSON', () => {
+    const imp = env.call('apiCall', 'admin.importUsersCsv', {
+      csvText: 'username,nama,role,password,kelas_id\nsiswa6,Fajar Nugroho,siswa,fajar123,KLS-3A\nsiswa1,Duplikat,siswa,xxx,KLS-3A',
+      defaultKelasId: 'KLS-3A'
+    }, admin.token);
+    assert.strictEqual(imp.created, 1);
+    assert.strictEqual(imp.skipped.length, 1);
+
+    const s6 = env.call('apiCall', 'login', { username: 'siswa6', password: 'fajar123' });
+    assert.strictEqual(s6.user.nama, 'Fajar Nugroho');
+
+    // Ganti password & login ulang
+    env.call('apiCall', 'changePassword', { oldPassword: 'fajar123', newPassword: 'baru456' }, s6.token);
+    const s6New = env.call('apiCall', 'login', { username: 'siswa6', password: 'baru456' });
+    assert.strictEqual(s6New.user.username, 'siswa6');
+
+    // Validasi tipe file upload: tolak HTML/JS, terima PNG
+    assert.throws(() => env.call('apiCall', 'guru.uploadFile', {
+      folder: 'materi', fileName: 'evil.html', mimeType: 'text/html', base64Data: Buffer.from('<h1>x</h1>').toString('base64')
+    }, admin.token), /Tipe file tidak diizinkan/);
+
+    const upOk = env.call('apiCall', 'guru.uploadFile', {
+      folder: 'materi', fileName: 'bangun.png', mimeType: 'image/png', base64Data: Buffer.from('fakepng').toString('base64')
+    }, admin.token);
+    assert.ok(upOk.url.includes('drive.google.com'));
+
+    const backup = env.call('apiCall', 'admin.exportBackup', {}, admin.token);
+    assert.ok(backup.sheets.Bab.length === 5);
+    assert.strictEqual(backup.sheets.Pengguna[0].password_hash, undefined);
+  });
+
+  test('12. Render HTML doGet() lengkap, sintaks JS valid, dan bebas alert()/confirm()', () => {
+    const out = env.call('doGet');
+    const html = out.getContent();
+    assert.ok(html.includes('MathSmart'));
+    assert.ok(html.includes('ms-mascot'));
+    assert.ok(html.includes('siswaShell'));
+    assert.ok(html.includes('staffShell'));
+
+    const scriptHtml = fs.readFileSync(path.join(__dirname, '..', 'src', 'Script.html'), 'utf8');
+    const jsMatch = scriptHtml.match(/<script>([\s\S]*)<\/script>/);
+    assert.ok(jsMatch, 'Tag <script> di Script.html tidak ditemukan');
+    new vm.Script(jsMatch[1], { filename: 'Script.html' });
+
+    const srcDir = path.join(__dirname, '..', 'src');
+    for (const f of fs.readdirSync(srcDir)) {
+      if (f.endsWith('.html')) {
+        const content = fs.readFileSync(path.join(srcDir, f), 'utf8');
+        assert.strictEqual(/\b(alert|confirm|prompt)\s*\(/.test(content), false, `Ditemukan alert/confirm bawaan di ${f}`);
+      }
+    }
+  });
+
+  console.log(`\nRingkasan Uji: ${passed} lulus, ${failed} gagal.`);
+  if (failed > 0) process.exit(1);
+}
+
+run();

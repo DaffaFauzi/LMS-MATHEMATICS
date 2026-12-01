@@ -1,0 +1,37 @@
+<!-- PartialSiswa.html — Shell & Navigasi Ceria Khusus Siswa -->
+<section id="siswaShell" class="siswa-shell hidden">
+  <header class="siswa-header no-print">
+    <div class="flex items-center gap-2">
+      <svg width="42" height="42" class="ms-float"><use href="#ms-logo"></use></svg>
+      <div>
+        <div style="font-family:var(--font-display);font-weight:800;font-size:1.25rem;line-height:1.1;">MathSmart</div>
+        <div id="siswaHeaderSub" style="font-size:0.82rem;opacity:0.92;font-weight:600;">Ruang Belajar Kelas III SD</div>
+      </div>
+    </div>
+    <div class="flex items-center gap-1 flex-wrap">
+      <span id="siswaHeaderPts" class="pill" style="background:linear-gradient(135deg,#fef08a,#fde047);color:#854d0e;border-color:#facc15;"><svg class="ic"><use href="#ic-star"></use></svg> 0 Poin • Lv 1</span>
+      <button class="btn btn-sm btn-accent" onclick="refreshActiveView()" title="Segarkan data halaman ini"><svg class="ic"><use href="#ic-refresh"></use></svg> Segarkan</button>
+      <button class="btn btn-sm btn-outline" onclick="openSiswaView('profil')" title="Profil & Ubah Sandi"><svg class="ic"><use href="#ic-user"></use></svg> Profil</button>
+      <button class="btn btn-sm btn-danger" onclick="handleLogout()"><svg class="ic"><use href="#ic-logout"></use></svg> Keluar</button>
+    </div>
+  </header>
+
+  <nav class="siswa-top-nav no-print" id="siswaTopNav">
+    <button class="siswa-tab active" data-sview="dashboard" onclick="openSiswaView('dashboard')"><svg class="ic"><use href="#ic-home"></use></svg> Beranda</button>
+    <button class="siswa-tab" data-sview="materi" onclick="openSiswaView('materi')"><svg class="ic"><use href="#ic-book"></use></svg> Belajar Bab</button>
+    <button class="siswa-tab" data-sview="tugas" onclick="openSiswaView('tugas')"><svg class="ic"><use href="#ic-clipboard"></use></svg> Tugas Saya</button>
+    <button class="siswa-tab" data-sview="ujian" onclick="openSiswaView('ujian')"><svg class="ic"><use href="#ic-target"></use></svg> Latihan &amp; Ujian</button>
+    <button class="siswa-tab" data-sview="nilai" onclick="openSiswaView('nilai')"><svg class="ic"><use href="#ic-trophy"></use></svg> Nilai &amp; Prestasi</button>
+    <button class="siswa-tab" data-sview="pengumuman" onclick="openSiswaView('pengumuman')"><svg class="ic"><use href="#ic-megaphone"></use></svg> Info Sekolah</button>
+  </nav>
+
+  <main id="siswaMain" class="content-area view-fade"></main>
+
+  <nav class="bottom-nav no-print" id="siswaBottomNav">
+    <button class="active" data-sview="dashboard" onclick="openSiswaView('dashboard')"><svg class="ic ic-lg"><use href="#ic-home"></use></svg><span>Beranda</span></button>
+    <button data-sview="materi" onclick="openSiswaView('materi')"><svg class="ic ic-lg"><use href="#ic-book"></use></svg><span>Belajar</span></button>
+    <button data-sview="tugas" onclick="openSiswaView('tugas')"><svg class="ic ic-lg"><use href="#ic-clipboard"></use></svg><span>Tugas</span></button>
+    <button data-sview="ujian" onclick="openSiswaView('ujian')"><svg class="ic ic-lg"><use href="#ic-target"></use></svg><span>Ujian</span></button>
+    <button data-sview="nilai" onclick="openSiswaView('nilai')"><svg class="ic ic-lg"><use href="#ic-trophy"></use></svg><span>Prestasi</span></button>
+  </nav>
+</section>

@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>MathSmart — Ruang Belajar Matematika Kelas III SD</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+  <?!= include('Style'); ?>
+</head>
+<body class="theme-siswa">
+  <?!= include('SvgAssets'); ?>
+
+  <!-- Loading Overlay Permintaan API -->
+  <div id="loadingOverlay" class="loading-overlay hidden" role="status" aria-live="polite">
+    <div class="loading-pill">
+      <div class="spinner"></div>
+      <div id="loadingText" style="font-weight:700;color:#0f172a;">Memproses permintaan...</div>
+    </div>
+  </div>
+
+  <!-- Loading Screen Transisi Sesudah Login -->
+  <div id="postLoginSplash" class="post-login-splash hidden" role="status" aria-live="polite">
+    <div class="splash-card">
+      <div id="splashVisual" class="ms-float" style="display:inline-block;margin-bottom:10px;">
+        <svg width="92" height="92"><use href="#ms-mascot"></use></svg>
+      </div>
+      <div id="splashRoleBadge" class="pill" style="background:rgba(255,255,255,0.16);color:#fff;border-color:rgba(255,255,255,0.28);margin-bottom:10px;">Memuat Ruang Kerja</div>
+      <h2 id="splashTitle" style="color:#fff;font-size:1.55rem;margin-bottom:6px;">Selamat datang di MathSmart!</h2>
+      <p id="splashSubtitle" style="color:#cbd5e1;font-size:0.95rem;margin:0;">Sedang menyiapkan data kelas, materi, dan aktivitas terbaru Anda...</p>
+      <div class="splash-progress-track">
+        <div id="splashProgressFill" class="splash-progress-fill"></div>
+      </div>
+      <div id="splashStepText" style="font-size:0.82rem;color:#93c5fd;font-weight:700;">Menyinkronkan sesi &amp; hak akses...</div>
+    </div>
+  </div>
+
+  <!-- Container Notifikasi Sonner-style -->
+  <div id="toastContainer" class="toast-container" aria-live="polite"></div>
+
+  <!-- Modal Dialog shadcn-style -->
+  <div id="modalBackdrop" class="modal-backdrop hidden">
+    <div class="modal-box" id="modalBox"></div>
+  </div>
+
+  <div id="appRoot">
+    <?!= include('PartialAuth'); ?>
+    <?!= include('PartialSiswa'); ?>
+    <?!= include('PartialGuru'); ?>
+    <?!= include('PartialAdmin'); ?>
+  </div>
+
+  <?!= include('Script'); ?>
+</body>
+</html>
