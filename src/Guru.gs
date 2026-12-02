@@ -377,9 +377,19 @@ function examCategoryPermissionKey(kategori) {
 
 function guruListUjian(session) {
   var links = readSheet('SoalUjian');
+  var allSoal = readSheet('Soal');
+  var soalJenisMap = {};
+  for (var si = 0; si < allSoal.length; si++) {
+    soalJenisMap[allSoal[si].id] = allSoal[si].jenis;
+  }
   var countByUjian = {};
+  var rincianByUjian = {};
   for (var i = 0; i < links.length; i++) {
-    countByUjian[links[i].ujian_id] = (countByUjian[links[i].ujian_id] || 0) + 1;
+    var uid = links[i].ujian_id;
+    countByUjian[uid] = (countByUjian[uid] || 0) + 1;
+    if (!rincianByUjian[uid]) rincianByUjian[uid] = { pg: 0, isian_singkat: 0, essay: 0, bs: 0 };
+    var jns = soalJenisMap[links[i].soal_id];
+    if (jns && rincianByUjian[uid][jns] !== undefined) rincianByUjian[uid][jns]++;
   }
 
   return readSheet('Ujian', true).filter(function (u) {
@@ -391,6 +401,7 @@ function guruListUjian(session) {
     return filterByGuruScopeKelas(session, u.kelas_id) && guruHasBabAccess(session.permissions, u.bab_no);
   }).map(function (u) {
     u.jumlah_soal = countByUjian[u.id] || 0;
+    u.rincian_soal = rincianByUjian[u.id] || { pg: 0, isian_singkat: 0, essay: 0, bs: 0 };
     return u;
   });
 }

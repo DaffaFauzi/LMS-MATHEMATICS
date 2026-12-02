@@ -290,6 +290,32 @@ function run() {
     }
   });
 
+  test('13. Pisah Latihan Soal 25 Soal (Bentuk Evaluasi) dan Penilaian UTS & UAS', () => {
+    const dash = env.call('apiCall', 'siswa.getDashboard', {}, siswa1.token);
+    assert.ok(Array.isArray(dash.latihanSoalList) && dash.latihanSoalList.length >= 1, 'latihanSoalList harus tersedia');
+    assert.ok(Array.isArray(dash.utsUasList) && dash.utsUasList.length >= 1, 'utsUasList harus tersedia');
+    assert.ok(dash.utsUasList.every(u => u.kategori === 'uts' || u.kategori === 'uas'));
+
+    const latList = env.call('apiCall', 'siswa.getUjianList', { kategori: 'latihan_all' }, siswa1.token);
+    assert.ok(latList.length >= 5);
+    assert.ok(latList.every(u => u.kategori === 'latihan' || u.kategori === 'evaluasi_bab'));
+    const evalBab1 = latList.find(u => u.id === 'UJN-EVAL-BAB1');
+    assert.ok(evalBab1, 'UJN-EVAL-BAB1 (Bentuk Evaluasi 25 soal) harus muncul di latihan_all');
+    assert.strictEqual(evalBab1.jumlah_soal, 25);
+    assert.strictEqual(evalBab1.rincian_soal.pg, 15);
+    assert.strictEqual(evalBab1.rincian_soal.isian_singkat, 5);
+    assert.strictEqual(evalBab1.rincian_soal.essay, 5);
+    assert.strictEqual(evalBab1.rincian_soal.bs, 0);
+
+    const utsUasList = env.call('apiCall', 'siswa.getUjianList', { kategori: 'uts_uas' }, siswa1.token);
+    assert.ok(utsUasList.length >= 2);
+    assert.ok(utsUasList.every(u => u.kategori === 'uts' || u.kategori === 'uas'));
+
+    const guruUjian = env.call('apiCall', 'guru.getUjianList', {}, admin.token);
+    const gEval1 = guruUjian.find(u => u.id === 'UJN-EVAL-BAB1');
+    assert.ok(gEval1 && gEval1.rincian_soal && gEval1.rincian_soal.pg === 15);
+  });
+
   console.log(`\nRingkasan Uji: ${passed} lulus, ${failed} gagal.`);
   if (failed > 0) process.exit(1);
 }

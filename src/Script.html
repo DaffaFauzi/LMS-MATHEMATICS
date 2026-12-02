@@ -180,12 +180,31 @@
 
   function kategoriLabel(k) {
     var map = {
-      latihan: 'Latihan',
-      evaluasi_bab: 'Evaluasi Bab',
-      uts: 'UTS',
-      uas: 'UAS'
+      latihan: 'Latihan Mandiri',
+      evaluasi_bab: 'Latihan Soal (Bentuk Evaluasi)',
+      uts: 'Penilaian UTS',
+      uas: 'Penilaian UAS'
     };
     return map[k] || k;
+  }
+
+  function formatRincianSoal(r) {
+    if (!r) return '';
+    var parts = [];
+    if (r.pg) parts.push(r.pg + ' Pilgan');
+    if (r.isian_singkat) parts.push(r.isian_singkat + ' Uraian Singkat');
+    if (r.essay) parts.push(r.essay + ' Uraian Panjang');
+    if (r.bs) parts.push(r.bs + ' B/S');
+    return parts.join(' • ');
+  }
+
+  function formatUjianDisplayTitle(u) {
+    if (!u) return '';
+    var title = String(u.judul || '');
+    if (u.kategori === 'evaluasi_bab' && /^Evaluasi Bab\s+\d+$/i.test(title.trim())) {
+      return 'Latihan Soal Bab ' + u.bab_no + ' (Bentuk Evaluasi)';
+    }
+    return title;
   }
 
   function kategoriPill(k) {
@@ -516,8 +535,10 @@
     if (view === 'dashboard') loadSiswaDashboard();
     else if (view === 'materi') loadSiswaMateri(param);
     else if (view === 'materiDetail') loadSiswaMateriDetail(param);
+    else if (view === 'latihan') loadSiswaUjian(param || 'latihan_all', 'latihan');
+    else if (view === 'uts_uas') loadSiswaUjian(param || 'uts_uas', 'uts_uas');
     else if (view === 'tugas') loadSiswaTugas();
-    else if (view === 'ujian') loadSiswaUjian(param || '');
+    else if (view === 'ujian') loadSiswaUjian(param || 'latihan_all', (param === 'uts' || param === 'uas' || param === 'uts_uas') ? 'uts_uas' : 'latihan');
     else if (view === 'nilai') loadSiswaNilai();
     else if (view === 'pengumuman') loadSiswaPengumuman();
     else if (view === 'profil') main.innerHTML = renderProfileHtml();
@@ -535,7 +556,8 @@
           '<p style="margin:0 0 12px;">Kamu sudah menyelesaikan <strong>' + d.materiSelesai + ' dari ' + d.totalMateri + ' materi</strong> dan mengumpulkan <strong>' + d.user.poin + ' poin</strong> (Level ' + d.user.level + ').</p>' +
           '<div class="flex flex-wrap gap-1">' +
             '<button class="btn" onclick="openSiswaView(\'materi\')">' + ic('book') + ' Lanjut Belajar</button>' +
-            '<button class="btn btn-accent" onclick="openSiswaView(\'ujian\')">' + ic('target') + ' Latihan &amp; Ujian</button>' +
+            '<button class="btn btn-accent" onclick="openSiswaView(\'latihan\')">' + ic('target') + ' Latihan Soal (25 Soal)</button>' +
+            '<button class="btn btn-outline" onclick="openSiswaView(\'uts_uas\')">' + ic('award') + ' Penilaian UTS &amp; UAS</button>' +
           '</div>' +
         '</div>' +
       '</div>';
@@ -552,39 +574,85 @@
       });
       html += '</div>';
 
+      var latihanBentukEval = (d.latihanSoalList || []).filter(function (u) { return u.kategori === 'evaluasi_bab'; });
+      var latihanShowcase = latihanBentukEval.length ? latihanBentukEval : (d.latihanSoalList || []);
+      var utsUasList = d.utsUasList || [];
+
       html += '<div class="grid grid-2">';
-      // Tugas menunggu
-      html += '<div class="card"><h3>Tugas Belum Dikirim</h3>';
+      // Kartu Kiri: Latihan Soal 25 Soal (Bentuk Evaluasi)
+      html += '<div class="card stat-card stat-blue">' +
+        '<div class="flex justify-between items-center mb-1">' +
+          '<h3 style="margin:0;display:flex;align-items:center;gap:6px;">' + ic('target') + ' Latihan Soal (25 Soal)</h3>' +
+          '<button class="btn btn-sm btn-outline" onclick="openSiswaView(\'latihan\')">Lihat Semua</button>' +
+        '</div>' +
+        '<p class="small muted mb-1">Bentuk Evaluasi tiap bab: 15 Pilgan, 5 Uraian Singkat, 5 Uraian Panjang.</p>';
+      if (!latihanShowcase.length) {
+        html += '<p class="muted">Belum ada latihan soal aktif.</p>';
+      } else {
+        latihanShowcase.forEach(function (u) {
+          var rincian = formatRincianSoal(u.rincian_soal);
+          var lastDone = (u.riwayat || []).find(function (r) { return r.status !== 'berjalan'; });
+          html += '<div class="card-soft mb-1 flex justify-between items-center gap-1">' +
+            '<div style="min-width:0;">' +
+              '<div style="font-weight:700;">' + esc(formatUjianDisplayTitle(u)) + '</div>' +
+              '<div class="small muted">' + u.jumlah_soal + ' soal' + (rincian ? ' (' + esc(rincian) + ')' : '') + '</div>' +
+            '</div>' +
+            (u.bisa_kerjakan
+              ? '<button class="btn btn-sm" onclick="startSiswaUjian(\'' + esc(u.id) + '\')">' + (u.percobaan_berjalan_id ? 'Lanjutkan' : 'Kerjakan') + '</button>'
+              : (lastDone ? '<button class="btn btn-sm btn-outline" onclick="openSiswaAttemptResult(\'' + esc(lastDone.id) + '\')">Nilai: ' + lastDone.nilai_akhir + '</button>' : '<span class="pill pill-muted">Selesai</span>')) +
+          '</div>';
+        });
+      }
+      html += '</div>';
+
+      // Kartu Kanan: Penilaian UTS & UAS (terpisah dari Latihan Soal & Tugas)
+      html += '<div class="card stat-card stat-violet">' +
+        '<div class="flex justify-between items-center mb-1">' +
+          '<h3 style="margin:0;display:flex;align-items:center;gap:6px;">' + ic('award') + ' Penilaian UTS &amp; UAS</h3>' +
+          '<button class="btn btn-sm btn-outline" onclick="openSiswaView(\'uts_uas\')">Buka Menu</button>' +
+        '</div>' +
+        '<p class="small muted mb-1">Penilaian Tengah Semester (UTS) &amp; Penilaian Akhir Semester (UAS).</p>';
+      if (!utsUasList.length) {
+        html += '<p class="muted">Belum ada jadwal UTS atau UAS yang diaktifkan guru.</p>';
+      } else {
+        utsUasList.forEach(function (u) {
+          var rincianU = formatRincianSoal(u.rincian_soal);
+          var lastU = (u.riwayat || []).find(function (r) { return r.status !== 'berjalan'; });
+          html += '<div class="card-soft mb-1 flex justify-between items-center gap-1">' +
+            '<div style="min-width:0;">' +
+              '<div>' + kategoriPill(u.kategori) + ' <strong>' + esc(u.judul) + '</strong></div>' +
+              '<div class="small muted mt-1">' + u.jumlah_soal + ' soal • ' + u.durasi_menit + ' mnt' + (rincianU ? ' • ' + esc(rincianU) : '') + '</div>' +
+            '</div>' +
+            (u.bisa_kerjakan
+              ? '<button class="btn btn-sm btn-success" onclick="startSiswaUjian(\'' + esc(u.id) + '\')">' + (u.percobaan_berjalan_id ? 'Lanjutkan' : 'Mulai') + '</button>'
+              : (lastU ? '<button class="btn btn-sm btn-outline" onclick="openSiswaAttemptResult(\'' + esc(lastU.id) + '\')">Nilai: ' + lastU.nilai_akhir + '</button>' : '<span class="pill pill-muted">Selesai</span>')) +
+          '</div>';
+        });
+      }
+      html += '</div></div>';
+
+      // Tugas dari Guru (ringkas, tidak mengambil posisi Latihan Soal)
+      html += '<div class="card mt-2">' +
+        '<div class="flex justify-between items-center mb-1">' +
+          '<h3 style="margin:0;display:flex;align-items:center;gap:6px;">' + ic('clipboard') + ' Tugas dari Guru</h3>' +
+          '<button class="btn btn-sm btn-outline" onclick="openSiswaView(\'tugas\')">Buka Tugas</button>' +
+        '</div>';
       if (!d.tugasPending.length) {
-        html += '<p class="muted">Hebat! Semua tugas saat ini sudah dikerjakan.</p>';
+        html += '<p class="muted small mb-0">Tidak ada tugas tertunda dari guru saat ini.</p>';
       } else {
         d.tugasPending.forEach(function (t) {
           html += '<div class="card-soft mb-1 flex justify-between items-center">' +
-            '<div><strong>' + esc(t.judul) + '</strong><div class="small muted">Tenggat: ' + esc(t.tenggat || '-') + '</div></div>' +
+            '<div><strong>' + esc(t.judul) + '</strong><div class="small muted">Bab ' + t.bab_no + ' • Tenggat: ' + esc(formatDateIndo(t.tenggat)) + '</div></div>' +
             '<button class="btn btn-sm" onclick="openSiswaView(\'tugas\')">Kerjakan</button>' +
           '</div>';
         });
       }
       html += '</div>';
 
-      // Ujian tersedia + Lencana
-      html += '<div class="card"><h3>Ujian Siap Dikerjakan</h3>';
-      if (!d.ujianTersedia.length) {
-        html += '<p class="muted">Tidak ada ujian yang perlu dikerjakan.</p>';
-      } else {
-        d.ujianTersedia.slice(0, 3).forEach(function (u) {
-          html += '<div class="card-soft mb-1 flex justify-between items-center">' +
-            '<div><span class="pill small">' + esc(kategoriLabel(u.kategori)) + '</span> <strong>' + esc(u.judul) + '</strong></div>' +
-            '<button class="btn btn-sm btn-success" onclick="startSiswaUjian(\'' + esc(u.id) + '\')">Mulai</button>' +
-          '</div>';
-        });
-      }
-      html += '</div></div>';
-
       if (d.announcements && d.announcements.length) {
         html += '<div class="card mt-2"><div class="flex justify-between items-center mb-1"><h3 style="margin:0;">Pengumuman Terbaru</h3><button class="btn btn-sm btn-outline" onclick="openSiswaView(\'pengumuman\')">Lihat Semua</button></div>';
         d.announcements.forEach(function (a) {
-          html += '<div class="card-soft mb-1"><strong>' + (a.penting ? (ic('star') + ' ') : '') + esc(a.judul) + '</strong><div class="small muted mt-1" style="color:var(--text);">' + esc(a.isi) + '</div></div>';
+          html += '<div class="card-soft mb-1"><strong>' + (a.penting ? (ic('star') + ' ') : '') + esc(a.judul) + '</strong> <span class="small muted">(' + esc(formatDateIndo(a.tgl_publikasi)) + ')</span><div class="small mt-1" style="color:var(--text);">' + esc(a.isi) + '</div></div>';
         });
         html += '</div>';
       }
@@ -743,38 +811,60 @@
     });
   }
 
-  function loadSiswaUjian(katFilter) {
-    gasCall('siswa.getUjianList', { kategori: katFilter }).then(function (list) {
-      var tabs = [
-        { k: '', label: 'Semua' },
-        { k: 'latihan', label: 'Latihan' },
-        { k: 'evaluasi_bab', label: 'Evaluasi Bab' },
-        { k: 'uts', label: 'UTS' },
-        { k: 'uas', label: 'UAS' }
-      ];
-      var html = '<h2 class="mb-1">Latihan, Evaluasi Bab, UTS & UAS</h2>' +
-        '<div class="flex flex-wrap gap-1 mb-2">' +
-        tabs.map(function (t) {
-          return '<button class="btn btn-sm ' + (katFilter === t.k ? '' : 'btn-outline') + '" onclick="loadSiswaUjian(\'' + t.k + '\')">' + t.label + '</button>';
-        }).join('') +
-        '</div>';
+  function loadSiswaUjian(katFilter, mode) {
+    var isUtsUasMode = mode === 'uts_uas' || katFilter === 'uts_uas' || katFilter === 'uts' || katFilter === 'uas';
+    var effectiveFilter = katFilter || (isUtsUasMode ? 'uts_uas' : 'latihan_all');
+    gasCall('siswa.getUjianList', { kategori: effectiveFilter }).then(function (list) {
+      // Urutkan Bentuk Evaluasi (25 soal) di atas pada mode Latihan Soal
+      list = list.slice().sort(function (a, b) {
+        if (!isUtsUasMode && a.kategori !== b.kategori) {
+          return a.kategori === 'evaluasi_bab' ? -1 : 1;
+        }
+        return Number(a.bab_no || 0) - Number(b.bab_no || 0);
+      });
+
+      var tabs = isUtsUasMode
+        ? [
+            { k: 'uts_uas', label: 'Semua UTS & UAS' },
+            { k: 'uts', label: 'UTS (Tengah Semester)' },
+            { k: 'uas', label: 'UAS (Akhir Semester)' }
+          ]
+        : [
+            { k: 'latihan_all', label: 'Semua Latihan' },
+            { k: 'evaluasi_bab', label: 'Latihan Soal 25 Soal (Bentuk Evaluasi)' },
+            { k: 'latihan', label: 'Latihan Mandiri' }
+          ];
+
+      var html = '<div class="card mb-2" style="border-left:5px solid ' + (isUtsUasMode ? '#7c3aed' : '#0ea5e9') + ';">' +
+        '<div class="flex justify-between items-center flex-wrap gap-1">' +
+          '<div><h2 style="margin:0;display:flex;align-items:center;gap:8px;">' + (isUtsUasMode ? ic('award', 'ic-lg') + ' Penilaian UTS &amp; UAS' : ic('target', 'ic-lg') + ' Latihan Soal (Bentuk Evaluasi 25 Soal)') + '</h2>' +
+          '<p class="muted small" style="margin:4px 0 0;">' + (isUtsUasMode ? 'Penilaian Tengah Semester (UTS) dan Penilaian Akhir Semester (UAS) dipisahkan khusus dari latihan soal dan tugas.' : 'Latihan soal tiap bab diambil dari Bentuk Evaluasi (25 soal: 15 Pilihan Ganda, 5 Uraian Singkat, 5 Uraian Panjang) serta Latihan Mandiri.') + '</p></div>' +
+          '<div class="flex flex-wrap gap-1">' +
+            tabs.map(function (t) {
+              return '<button class="btn btn-sm ' + (effectiveFilter === t.k ? '' : 'btn-outline') + '" onclick="loadSiswaUjian(\'' + t.k + '\',\'' + (isUtsUasMode ? 'uts_uas' : 'latihan') + '\')">' + t.label + '</button>';
+            }).join('') +
+          '</div>' +
+        '</div>' +
+      '</div>';
 
       if (!list.length) {
-        html += '<div class="card"><p class="muted">Belum ada ujian aktif pada kategori ini.</p></div>';
+        html += '<div class="card"><p class="muted mb-0">Belum ada ' + (isUtsUasMode ? 'penilaian UTS/UAS' : 'latihan soal') + ' aktif pada kategori ini.</p></div>';
       } else {
         html += '<div class="grid grid-2">';
         list.forEach(function (u) {
-          html += '<div class="card">' +
-            '<div class="flex justify-between items-center mb-1">' +
-              '<span class="pill">' + esc(kategoriLabel(u.kategori)) + '</span>' +
+          var rincian = formatRincianSoal(u.rincian_soal);
+          html += '<div class="card ' + (u.kategori === 'evaluasi_bab' ? 'stat-card stat-blue' : (isUtsUasMode ? 'stat-card stat-violet' : '')) + '">' +
+            '<div class="flex justify-between items-center flex-wrap gap-1 mb-1">' +
+              kategoriPill(u.kategori) +
               '<span class="small muted">' + u.jumlah_soal + ' soal • ' + u.durasi_menit + ' menit</span>' +
             '</div>' +
-            '<h3>' + esc(u.judul) + '</h3>' +
+            '<h3>' + esc(formatUjianDisplayTitle(u)) + '</h3>' +
+            (rincian ? '<div class="small mb-1" style="font-weight:700;color:var(--primary-dark);">' + esc(rincian) + '</div>' : '') +
             '<div class="small muted mb-2">Bab: ' + esc(u.bab_no) + ' • Percobaan: ' + u.jumlah_percobaan + '/' + u.maks_percobaan + '</div>';
 
           if (u.bisa_kerjakan) {
             html += '<button class="btn btn-lg ' + (u.percobaan_berjalan_id ? 'btn-accent' : '') + '" onclick="startSiswaUjian(\'' + esc(u.id) + '\')">' +
-              (u.percobaan_berjalan_id ? (ic('play') + ' Lanjutkan Ujian') : (ic('play') + ' Mulai Kerjakan')) + '</button>';
+              (u.percobaan_berjalan_id ? (ic('play') + ' Lanjutkan') : (ic('play') + ' Mulai Kerjakan')) + '</button>';
           } else {
             html += '<span class="pill pill-muted">Batas percobaan tercapai / ditutup</span>';
           }
@@ -1071,13 +1161,25 @@
         '</div>' +
       '</div>';
 
-      html += '<div class="card mb-2"><h3>Riwayat Nilai Ujian & Latihan</h3>';
+      var utsAttempts = d.ujianAttempts.filter(function (a) { return a.kategori === 'uts'; });
+      var uasAttempts = d.ujianAttempts.filter(function (a) { return a.kategori === 'uas'; });
+      var latAttempts = d.ujianAttempts.filter(function (a) { return a.kategori === 'evaluasi_bab' || a.kategori === 'latihan'; });
+      var latestUts = utsAttempts.length ? utsAttempts[0].nilai_akhir : '-';
+      var latestUas = uasAttempts.length ? uasAttempts[0].nilai_akhir : '-';
+
+      html += '<div class="grid grid-3 mb-2">' +
+        '<div class="card stat-card stat-blue"><div class="small muted">' + ic('target') + ' Latihan Soal Selesai</div><div style="font-size:1.75rem;font-weight:800;color:#1d4ed8;">' + latAttempts.length + '</div></div>' +
+        '<div class="card stat-card stat-amber"><div class="small muted">' + ic('award') + ' Nilai UTS Terakhir</div><div style="font-size:1.75rem;font-weight:800;color:#b45309;">' + latestUts + '</div></div>' +
+        '<div class="card stat-card stat-violet"><div class="small muted">' + ic('award') + ' Nilai UAS Terakhir</div><div style="font-size:1.75rem;font-weight:800;color:#6d28d9;">' + latestUas + '</div></div>' +
+      '</div>';
+
+      html += '<div class="card mb-2"><h3>Riwayat Nilai Latihan Soal, UTS &amp; UAS</h3>';
       if (!d.ujianAttempts.length) {
-        html += '<p class="muted">Kamu belum menyelesaikan ujian atau latihan.</p>';
+        html += '<p class="muted">Kamu belum menyelesaikan latihan soal, UTS, atau UAS.</p>';
       } else {
         html += '<div class="ms-table-wrap"><table class="ms-table"><thead><tr><th>Judul</th><th>Kategori</th><th>Skor PG</th><th>Manual</th><th>Nilai Akhir</th><th>Status</th><th>Aksi</th></tr></thead><tbody>';
         d.ujianAttempts.forEach(function (a) {
-          html += '<tr><td>' + esc(a.judul) + '</td><td>' + esc(kategoriLabel(a.kategori)) + '</td><td>' + a.skor_otomatis + '</td><td>' + a.skor_manual + '</td><td><strong>' + a.nilai_akhir + '</strong></td><td>' + esc(a.status) + '</td><td><button class="btn btn-sm btn-outline" onclick="openSiswaAttemptResult(\'' + esc(a.percobaan_id) + '\')">Lihat</button></td></tr>';
+          html += '<tr><td>' + esc(a.judul) + '</td><td>' + kategoriPill(a.kategori) + '</td><td>' + a.skor_otomatis + '</td><td>' + a.skor_manual + '</td><td><strong>' + a.nilai_akhir + '</strong></td><td>' + statusPill(a.status) + '</td><td><button class="btn btn-sm btn-outline" onclick="openSiswaAttemptResult(\'' + esc(a.percobaan_id) + '\')">Lihat</button></td></tr>';
         });
         html += '</tbody></table></div>';
       }
@@ -1150,6 +1252,7 @@
       materi: '<path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/>',
       tugas: '<rect x="8" y="2" width="8" height="4" rx="1" ry="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><path d="m9 14 2 2 4-4"/>',
       ujian: '<circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/>',
+      uts_uas: '<circle cx="12" cy="8" r="6"/><path d="M15.477 12.89 17 22l-5-3-5 3 1.523-9.11"/>',
       koreksi: '<path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/>',
       rekap: '<path d="M3 3v18h18"/><path d="M18 17V9"/><path d="M13 17V5"/><path d="M8 17v-3"/>',
       siswa_kelas: '<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/>',
@@ -1169,8 +1272,13 @@
       { id: 'tugas', label: 'Tugas & Nilai', show: hasStaffPerm('tugas') },
       {
         id: 'ujian',
-        label: 'Bank Soal & Ujian',
+        label: 'Bank Soal & Latihan',
         show: hasStaffPerm('latihan') || hasStaffPerm('evaluasi_bab') || hasStaffPerm('uts_uas')
+      },
+      {
+        id: 'uts_uas',
+        label: 'Penilaian UTS & UAS',
+        show: hasStaffPerm('uts_uas')
       },
       { id: 'koreksi', label: 'Koreksi Manual', show: hasStaffPerm('koreksi_manual') },
       { id: 'rekap', label: 'Rekap & Pemantauan', show: hasStaffPerm('rekap_nilai') },
@@ -1211,7 +1319,8 @@
       dashboard: 'Dashboard',
       materi: 'Pengelolaan Materi & Identitas Bab',
       tugas: 'Pengelolaan Tugas',
-      ujian: 'Bank Soal & Penyusunan Ujian',
+      ujian: 'Bank Soal & Latihan (Bentuk Evaluasi)',
+      uts_uas: 'Penilaian UTS & UAS (Sumatif)',
       koreksi: 'Koreksi Manual Uraian & Essay',
       rekap: 'Rekap Nilai & Pemantauan Siswa',
       siswa_kelas: 'Siswa di Kelas Diampu',
@@ -1235,6 +1344,7 @@
     else if (view === 'materi') loadGuruMateri(param);
     else if (view === 'tugas') loadGuruTugas();
     else if (view === 'ujian') loadGuruUjian(param);
+    else if (view === 'uts_uas') loadGuruUtsUas();
     else if (view === 'koreksi') loadGuruKoreksi(param);
     else if (view === 'rekap') loadGuruRekap();
     else if (view === 'siswa_kelas') loadGuruSiswaKelas(param);
@@ -1259,6 +1369,8 @@
         '<div class="flex flex-wrap gap-1">' +
           (hasStaffPerm('materi') ? '<button class="btn btn-sm btn-outline" onclick="openStaffView(\'materi\')">' + ic('plus') + ' Materi</button>' : '') +
           (hasStaffPerm('tugas') ? '<button class="btn btn-sm btn-outline" onclick="openStaffView(\'tugas\')">' + ic('plus') + ' Tugas</button>' : '') +
+          ((hasStaffPerm('latihan') || hasStaffPerm('evaluasi_bab')) ? '<button class="btn btn-sm btn-outline" onclick="openStaffView(\'ujian\')">' + ic('target') + ' Latihan Soal</button>' : '') +
+          (hasStaffPerm('uts_uas') ? '<button class="btn btn-sm btn-outline" onclick="openStaffView(\'uts_uas\')">' + ic('award') + ' UTS &amp; UAS</button>' : '') +
           (hasStaffPerm('pengumuman') ? '<button class="btn btn-sm btn-outline" onclick="openAnnouncementModal()">' + ic('megaphone') + ' Pengumuman</button>' : '') +
           (hasStaffPerm('koreksi_manual') ? '<button class="btn btn-sm" onclick="openStaffView(\'koreksi\')">' + ic('edit') + ' Koreksi (' + s.ujianMenungguKoreksi + ')</button>' : '') +
           (hasStaffPerm('rekap_nilai') ? '<button class="btn btn-sm btn-outline" onclick="openStaffView(\'rekap\')">' + ic('chart') + ' Rekap Nilai</button>' : '') +
@@ -1269,7 +1381,7 @@
         '<div class="card stat-card stat-blue"><div class="muted small">' + ic('users') + ' Siswa Cakupan</div><div style="font-size:1.85rem;font-weight:800;color:#1d4ed8;margin-top:4px;">' + s.totalSiswa + '</div></div>' +
         '<div class="card stat-card stat-emerald"><div class="muted small">' + ic('book') + ' Materi Terbit</div><div style="font-size:1.85rem;font-weight:800;color:#059669;margin-top:4px;">' + s.totalMateri + '</div></div>' +
         '<div class="card stat-card stat-violet"><div class="muted small">' + ic('clipboard') + ' Tugas Aktif</div><div style="font-size:1.85rem;font-weight:800;color:#6d28d9;margin-top:4px;">' + s.totalTugas + '</div><div class="small muted">' + s.tugasMenungguNilai + ' perlu dinilai</div></div>' +
-        '<div class="card stat-card stat-amber"><div class="muted small">' + ic('target') + ' Ujian &amp; Koreksi</div><div style="font-size:1.85rem;font-weight:800;color:#b45309;margin-top:4px;">' + s.totalUjian + ' <span style="font-size:1rem;color:#dc2626;">(' + s.ujianMenungguKoreksi + ' antrean)</span></div></div>' +
+        '<div class="card stat-card stat-amber"><div class="muted small">' + ic('award') + ' Latihan, UTS/UAS &amp; Koreksi</div><div style="font-size:1.85rem;font-weight:800;color:#b45309;margin-top:4px;">' + s.totalUjian + ' <span style="font-size:1rem;color:#dc2626;">(' + s.ujianMenungguKoreksi + ' antrean)</span></div></div>' +
       '</div>';
 
       html += '<div class="card"><div class="flex justify-between items-center mb-1"><h3 style="margin:0;">Pengumuman Terbaru</h3>' +
@@ -1556,19 +1668,45 @@
     });
   }
 
-  // --- Guru: Bank Soal & Ujian ---
+  // --- Guru: Bank Soal & Latihan ---
   function loadGuruUjian(tab) {
     tab = tab || 'ujian';
-    var html = '<div class="flex gap-1 mb-2">' +
-      '<button class="btn btn-sm ' + (tab === 'ujian' ? '' : 'btn-outline') + '" onclick="loadGuruUjian(\'ujian\')">Daftar Ujian & Penyusunan</button>' +
-      '<button class="btn btn-sm ' + (tab === 'bank' ? '' : 'btn-outline') + '" onclick="loadGuruUjian(\'bank\')">Bank Soal & Gambar</button>' +
+    if (APP._guruUjianMode !== 'latihan') {
+      APP.ui.ujianKat = '';
+      APP.ui.ujianPage = 1;
+    }
+    APP._guruUjianMode = 'latihan';
+    var html = '<div class="flex flex-wrap gap-1 mb-2">' +
+      '<button class="btn btn-sm ' + (tab === 'ujian' ? '' : 'btn-outline') + '" onclick="loadGuruUjian(\'ujian\')">' + ic('target') + ' Daftar Latihan Soal (Bentuk Evaluasi)</button>' +
+      '<button class="btn btn-sm ' + (tab === 'bank' ? '' : 'btn-outline') + '" onclick="loadGuruUjian(\'bank\')">' + ic('book') + ' Bank Soal &amp; Gambar</button>' +
     '</div><div id="guruUjianBody"></div>';
     document.getElementById('staffMain').innerHTML = html;
-    if (tab === 'ujian') renderGuruUjianList();
+    if (tab === 'ujian') renderGuruUjianList('latihan');
     else renderGuruBankSoal();
   }
 
-  function renderGuruUjianList() {
+  // --- Guru: Penilaian UTS & UAS ---
+  function loadGuruUtsUas() {
+    if (APP._guruUjianMode !== 'uts_uas') {
+      APP.ui.ujianKat = '';
+      APP.ui.ujianPage = 1;
+    }
+    APP._guruUjianMode = 'uts_uas';
+    var html = '<div class="card mb-2" style="background:linear-gradient(135deg,#fffbeb 0%,#ffffff 65%);border-left:5px solid #d97706;">' +
+      '<div class="flex justify-between items-center flex-wrap gap-1">' +
+        '<div><h3 style="margin-bottom:4px;">' + ic('award') + ' Penilaian UTS &amp; UAS (Sumatif)</h3>' +
+        '<p class="small muted mb-0">Kelola paket Ujian Tengah Semester (UTS) &amp; Ujian Akhir Semester (UAS) secara terpisah dari Latihan Soal Bentuk Evaluasi.</p></div>' +
+        '<div class="flex flex-wrap gap-1">' +
+          '<button class="btn btn-sm" onclick="openUjianEditor(null, \'uts\')">' + ic('plus') + ' Susun UTS Baru</button>' +
+          '<button class="btn btn-sm btn-outline" onclick="openUjianEditor(null, \'uas\')">' + ic('plus') + ' Susun UAS Baru</button>' +
+        '</div>' +
+      '</div></div><div id="guruUjianBody"></div>';
+    document.getElementById('staffMain').innerHTML = html;
+    renderGuruUjianList('uts_uas');
+  }
+
+  function renderGuruUjianList(mode) {
+    if (mode) APP._guruUjianMode = mode;
     gasCall('guru.getUjianList', {}).then(function (list) {
       APP._guruUjianCache = list;
       drawGuruUjianTable();
@@ -1589,11 +1727,17 @@
 
   function drawGuruUjianTable() {
     var list = APP._guruUjianCache || [];
+    var mode = APP._guruUjianMode || 'latihan';
     var kat = APP.ui.ujianKat || '';
     var q = String(APP.ui.ujianSearch || '').trim().toLowerCase();
     var filtered = list.filter(function (u) {
+      if (mode === 'uts_uas') {
+        if (u.kategori !== 'uts' && u.kategori !== 'uas') return false;
+      } else {
+        if (u.kategori !== 'latihan' && u.kategori !== 'evaluasi_bab') return false;
+      }
       if (kat && u.kategori !== kat) return false;
-      if (q && String(u.judul || '').toLowerCase().indexOf(q) < 0) return false;
+      if (q && String(u.judul || '').toLowerCase().indexOf(q) < 0 && formatUjianDisplayTitle(u).toLowerCase().indexOf(q) < 0) return false;
       return true;
     });
     var pageSize = 10;
@@ -1601,26 +1745,35 @@
     if (APP.ui.ujianPage > totalPages) APP.ui.ujianPage = totalPages;
     var pageItems = filtered.slice((APP.ui.ujianPage - 1) * pageSize, APP.ui.ujianPage * pageSize);
 
+    var katSelectOpts = mode === 'uts_uas'
+      ? ('<option value="">Semua UTS &amp; UAS</option>' +
+         '<option value="uts" ' + (kat === 'uts' ? 'selected' : '') + '>Penilaian UTS</option>' +
+         '<option value="uas" ' + (kat === 'uas' ? 'selected' : '') + '>Penilaian UAS</option>')
+      : ('<option value="">Semua Latihan</option>' +
+         '<option value="evaluasi_bab" ' + (kat === 'evaluasi_bab' ? 'selected' : '') + '>Latihan Soal (Bentuk Evaluasi)</option>' +
+         '<option value="latihan" ' + (kat === 'latihan' ? 'selected' : '') + '>Latihan Mandiri</option>');
+
+    var addBtnHtml = mode === 'uts_uas'
+      ? '<button class="btn btn-sm" onclick="openUjianEditor(null, \'uts\')">' + ic('plus') + ' Susun UTS / UAS Baru</button>'
+      : '<button class="btn btn-sm" onclick="openUjianEditor(null, \'evaluasi_bab\')">' + ic('plus') + ' Susun Latihan Soal Baru</button>';
+
     var html = '<div class="toolbar-row">' +
       '<div class="flex flex-wrap gap-1 items-center">' +
-        '<div class="search-box">' + ic('search') + '<input class="form-control" placeholder="Cari judul ujian..." value="' + esc(APP.ui.ujianSearch) + '" oninput="setUjianFilter(undefined, this.value)"/></div>' +
+        '<div class="search-box">' + ic('search') + '<input class="form-control" placeholder="Cari judul..." value="' + esc(APP.ui.ujianSearch) + '" oninput="setUjianFilter(undefined, this.value)"/></div>' +
         '<select class="form-control" style="width:auto;" onchange="setUjianFilter(this.value, undefined)">' +
-          '<option value="">Semua Kategori</option>' +
-          '<option value="latihan" ' + (kat === 'latihan' ? 'selected' : '') + '>Latihan</option>' +
-          '<option value="evaluasi_bab" ' + (kat === 'evaluasi_bab' ? 'selected' : '') + '>Evaluasi Bab</option>' +
-          '<option value="uts" ' + (kat === 'uts' ? 'selected' : '') + '>UTS</option>' +
-          '<option value="uas" ' + (kat === 'uas' ? 'selected' : '') + '>UAS</option>' +
+          katSelectOpts +
         '</select>' +
       '</div>' +
-      '<button class="btn btn-sm" onclick="openUjianEditor()">' + ic('plus') + ' Susun Ujian Baru</button>' +
+      addBtnHtml +
     '</div>' +
-    '<div class="card"><div class="ms-table-wrap"><table class="ms-table"><thead><tr><th>Judul Ujian</th><th>Kategori</th><th>Bab</th><th>Kelas</th><th>Soal</th><th>Durasi</th><th>Status</th><th style="width:175px;">Aksi</th></tr></thead><tbody>';
+    '<div class="card"><div class="ms-table-wrap"><table class="ms-table"><thead><tr><th>Judul</th><th>Kategori</th><th>Bab</th><th>Kelas</th><th>Komposisi Soal</th><th>Durasi</th><th>Status</th><th style="width:175px;">Aksi</th></tr></thead><tbody>';
 
     if (!pageItems.length) {
-      html += '<tr><td colspan="8" class="muted text-center">Belum ada ujian yang cocok.</td></tr>';
+      html += '<tr><td colspan="8" class="muted text-center">Belum ada data pada kategori ini.</td></tr>';
     } else {
       pageItems.forEach(function (u) {
-        html += '<tr><td><strong>' + esc(u.judul) + '</strong></td><td>' + kategoriPill(u.kategori) + '</td><td>Bab ' + esc(u.bab_no) + '</td><td>' + esc(u.kelas_id) + '</td><td>' + u.jumlah_soal + '</td><td>' + u.durasi_menit + ' mnt</td><td>' + statusPill(u.status) + '</td>' +
+        var rincian = formatRincianSoal(u.rincian_soal);
+        html += '<tr><td><strong>' + esc(formatUjianDisplayTitle(u)) + '</strong></td><td>' + kategoriPill(u.kategori) + '</td><td>Bab ' + esc(u.bab_no) + '</td><td>' + esc(u.kelas_id) + '</td><td><strong>' + u.jumlah_soal + ' soal</strong>' + (rincian ? ('<div class="small muted">' + esc(rincian) + '</div>') : '') + '</td><td>' + u.durasi_menit + ' mnt</td><td>' + statusPill(u.status) + '</td>' +
           '<td><div class="table-actions"><button class="btn btn-sm btn-outline" onclick="openUjianEditor(\'' + esc(u.id) + '\')">Kelola Soal</button>' +
           '<button class="btn btn-sm btn-danger" onclick="deleteGuruUjian(\'' + esc(u.id) + '\')">Hapus</button></div></td></tr>';
       });
@@ -1629,13 +1782,14 @@
     document.getElementById('guruUjianBody').innerHTML = html;
   }
 
-  function openUjianEditor(ujianId) {
+  function openUjianEditor(ujianId, defaultKat) {
     var reqs = [gasCall('guru.getSoalBank', {})];
     if (ujianId) reqs.push(gasCall('guru.getUjianDetail', { ujianId: ujianId }));
     Promise.all(reqs).then(function (res) {
       var bank = res[0];
+      var fallbackKat = defaultKat || (APP._guruUjianMode === 'uts_uas' ? 'uts' : (hasStaffPerm('evaluasi_bab') ? 'evaluasi_bab' : 'latihan'));
       var det = res[1] || {
-        ujian: { kategori: hasStaffPerm('latihan') ? 'latihan' : (hasStaffPerm('evaluasi_bab') ? 'evaluasi_bab' : 'uts'), bab_no: (APP.permissions.bab_ids[0] || 1) + '', kelas_id: (APP.kelasList[0] ? APP.kelasList[0].id : '*'), judul: '', durasi_menit: 30, acak_soal: false, acak_pilihan: false, maks_percobaan: 1, tampilkan_pembahasan: true, status: 'aktif', buka: '', tutup: '' },
+        ujian: { kategori: fallbackKat, bab_no: (APP.permissions.bab_ids[0] || 1) + '', kelas_id: (APP.kelasList[0] ? APP.kelasList[0].id : '*'), judul: '', durasi_menit: fallbackKat === 'evaluasi_bab' || fallbackKat === 'uts' || fallbackKat === 'uas' ? 60 : 30, acak_soal: false, acak_pilihan: false, maks_percobaan: 1, tampilkan_pembahasan: true, status: 'aktif', buka: '', tutup: '' },
         soalIds: []
       };
       var u = det.ujian;
@@ -1643,11 +1797,11 @@
       (det.soalIds || []).forEach(function (id) { selectedSet[id] = true; });
 
       var katOpts = [];
-      if (hasStaffPerm('latihan')) katOpts.push('<option value="latihan" ' + (u.kategori === 'latihan' ? 'selected' : '') + '>Latihan</option>');
-      if (hasStaffPerm('evaluasi_bab')) katOpts.push('<option value="evaluasi_bab" ' + (u.kategori === 'evaluasi_bab' ? 'selected' : '') + '>Evaluasi Bab</option>');
+      if (hasStaffPerm('latihan')) katOpts.push('<option value="latihan" ' + (u.kategori === 'latihan' ? 'selected' : '') + '>Latihan Mandiri</option>');
+      if (hasStaffPerm('evaluasi_bab')) katOpts.push('<option value="evaluasi_bab" ' + (u.kategori === 'evaluasi_bab' ? 'selected' : '') + '>Latihan Soal (Bentuk Evaluasi)</option>');
       if (hasStaffPerm('uts_uas')) {
-        katOpts.push('<option value="uts" ' + (u.kategori === 'uts' ? 'selected' : '') + '>UTS</option>');
-        katOpts.push('<option value="uas" ' + (u.kategori === 'uas' ? 'selected' : '') + '>UAS</option>');
+        katOpts.push('<option value="uts" ' + (u.kategori === 'uts' ? 'selected' : '') + '>Penilaian UTS</option>');
+        katOpts.push('<option value="uas" ' + (u.kategori === 'uas' ? 'selected' : '') + '>Penilaian UAS</option>');
       }
 
       var html = '<div class="card">' +

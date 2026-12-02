@@ -37,6 +37,15 @@ function siswaGetDashboard(session) {
 
   var tugasData = siswaGetTugasList(session);
   var ujianData = siswaGetUjianList(session, '');
+  var latihanSoalList = ujianData.filter(function (u) {
+    return u.kategori === 'evaluasi_bab' || u.kategori === 'latihan';
+  }).sort(function (a, b) {
+    if (a.kategori !== b.kategori) return a.kategori === 'evaluasi_bab' ? -1 : 1;
+    return Number(a.bab_no || 0) - Number(b.bab_no || 0);
+  });
+  var utsUasList = ujianData.filter(function (u) {
+    return u.kategori === 'uts' || u.kategori === 'uas';
+  });
   var badgesData = siswaGetGradesAndBadges(session);
   var kelasList = listKelasForUser(session);
 
@@ -47,6 +56,8 @@ function siswaGetDashboard(session) {
     totalMateri: materiList.length,
     materiSelesai: progresRows.length,
     tugasPending: tugasData.filter(function (t) { return t.status === 'belum'; }).slice(0, 4),
+    latihanSoalList: latihanSoalList,
+    utsUasList: utsUasList,
     ujianTersedia: ujianData.filter(function (u) { return u.bisa_kerjakan; }).slice(0, 4),
     badges: badgesData.earnedBadges,
     announcements: listAnnouncementsForUser(session).slice(0, 4)
@@ -217,9 +228,19 @@ function siswaSubmitTugas(session, payload) {
 
 function siswaGetUjianList(session, kategoriFilter) {
   var links = readSheet('SoalUjian');
+  var allSoal = readSheet('Soal');
+  var soalJenisMap = {};
+  for (var si = 0; si < allSoal.length; si++) {
+    soalJenisMap[allSoal[si].id] = allSoal[si].jenis;
+  }
   var countMap = {};
+  var rincianMap = {};
   for (var l = 0; l < links.length; l++) {
-    countMap[links[l].ujian_id] = (countMap[links[l].ujian_id] || 0) + 1;
+    var uid = links[l].ujian_id;
+    countMap[uid] = (countMap[uid] || 0) + 1;
+    if (!rincianMap[uid]) rincianMap[uid] = { pg: 0, isian_singkat: 0, essay: 0, bs: 0 };
+    var jns = soalJenisMap[links[l].soal_id];
+    if (jns && rincianMap[uid][jns] !== undefined) rincianMap[uid][jns]++;
   }
 
   var myAttempts = readSheet('Percobaan', true).filter(function (p) {
@@ -228,7 +249,13 @@ function siswaGetUjianList(session, kategoriFilter) {
 
   var ujians = readSheet('Ujian').filter(function (u) {
     if (!studentCanAccessUjian(session, u)) return false;
-    if (kategoriFilter && u.kategori !== kategoriFilter) return false;
+    if (kategoriFilter === 'latihan_all') {
+      if (u.kategori !== 'evaluasi_bab' && u.kategori !== 'latihan') return false;
+    } else if (kategoriFilter === 'uts_uas') {
+      if (u.kategori !== 'uts' && u.kategori !== 'uas') return false;
+    } else if (kategoriFilter && u.kategori !== kategoriFilter) {
+      return false;
+    }
     return (countMap[u.id] || 0) > 0;
   });
 
@@ -250,6 +277,7 @@ function siswaGetUjianList(session, kategoriFilter) {
       maks_percobaan: maks,
       tampilkan_pembahasan: asBool(u.tampilkan_pembahasan),
       jumlah_soal: countMap[u.id] || 0,
+      rincian_soal: rincianMap[u.id] || { pg: 0, isian_singkat: 0, essay: 0, bs: 0 },
       jumlah_percobaan: attempts.length,
       percobaan_berjalan_id: running ? running.id : null,
       bisa_kerjakan: bisaKerjakan,
