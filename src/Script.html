@@ -1397,8 +1397,12 @@
   // =========================================================================
   // ANTARMUKA GURU & ADMIN
   // =========================================================================
-  function toggleSidebar() {
-    document.getElementById('staffSidebar').classList.toggle('open');
+  function toggleSidebar(forceOpen) {
+    var sb = document.getElementById('staffSidebar');
+    var bd = document.getElementById('sidebarBackdrop');
+    var next = typeof forceOpen === 'boolean' ? forceOpen : !sb.classList.contains('open');
+    sb.classList.toggle('open', next);
+    if (bd) bd.classList.toggle('open', next);
   }
 
   function hasStaffPerm(key) {
@@ -1407,30 +1411,34 @@
     return Boolean(APP.permissions && APP.permissions.izin && APP.permissions.izin[key]);
   }
 
+  function navSvg(iconId) {
+    return '<svg class="nav-ic" width="18" height="18"><use href="#' + iconId + '"></use></svg>';
+  }
+
   function buildStaffSidebar() {
     var items = [
-      { id: 'dashboard', label: t('nav_st_dashboard'), show: true },
-      { id: 'materi', label: t('nav_st_materi'), show: hasStaffPerm('materi') },
-      { id: 'tugas', label: t('nav_st_tugas'), show: hasStaffPerm('tugas') },
-      { id: 'ujian', label: t('nav_st_ujian'), show: hasStaffPerm('latihan') || hasStaffPerm('evaluasi_bab') || hasStaffPerm('uts_uas') },
-      { id: 'koreksi', label: t('nav_st_koreksi'), show: hasStaffPerm('koreksi_manual') },
-      { id: 'rekap', label: t('nav_st_rekap'), show: hasStaffPerm('rekap_nilai') },
-      { id: 'siswa_kelas', label: t('nav_st_siswa'), show: hasStaffPerm('kelola_siswa') },
-      { id: 'pengumuman', label: t('nav_st_pengumuman'), show: hasStaffPerm('pengumuman') }
+      { id: 'dashboard', icon: 'ic-home', label: t('nav_st_dashboard'), show: true },
+      { id: 'materi', icon: 'ic-book', label: t('nav_st_materi'), show: hasStaffPerm('materi') },
+      { id: 'tugas', icon: 'ic-clipboard', label: t('nav_st_tugas'), show: hasStaffPerm('tugas') },
+      { id: 'ujian', icon: 'ic-target', label: t('nav_st_ujian'), show: hasStaffPerm('latihan') || hasStaffPerm('evaluasi_bab') || hasStaffPerm('uts_uas') },
+      { id: 'koreksi', icon: 'ic-edit', label: t('nav_st_koreksi'), show: hasStaffPerm('koreksi_manual') },
+      { id: 'rekap', icon: 'ic-chart', label: t('nav_st_rekap'), show: hasStaffPerm('rekap_nilai') },
+      { id: 'siswa_kelas', icon: 'ic-grad', label: t('nav_st_siswa'), show: hasStaffPerm('kelola_siswa') },
+      { id: 'pengumuman', icon: 'ic-megaphone', label: t('nav_st_pengumuman'), show: hasStaffPerm('pengumuman') }
     ];
 
     var html = '<div class="nav-section">' + esc(t('nav_sec_learning')) + '</div>';
     items.forEach(function (it) {
       if (!it.show) return;
-      html += '<button class="nav-item" data-stview="' + it.id + '" onclick="openStaffView(\'' + it.id + '\')">' + esc(it.label) + '</button>';
+      html += '<button class="nav-item" data-stview="' + it.id + '" onclick="openStaffView(\'' + it.id + '\')">' + navSvg(it.icon) + '<span>' + esc(it.label) + '</span></button>';
     });
 
     if (APP.user.role === 'admin') {
       html += '<div class="nav-section">' + esc(t('nav_sec_admin')) + '</div>' +
-        '<button class="nav-item" data-stview="admin_akun" onclick="openStaffView(\'admin_akun\')">' + esc(t('nav_ad_akun')) + '</button>' +
-        '<button class="nav-item" data-stview="admin_hak" onclick="openStaffView(\'admin_hak\')">' + esc(t('nav_ad_hak')) + '</button>' +
-        '<button class="nav-item" data-stview="admin_kelas" onclick="openStaffView(\'admin_kelas\')">' + esc(t('nav_ad_kelas')) + '</button>' +
-        '<button class="nav-item" data-stview="admin_sistem" onclick="openStaffView(\'admin_sistem\')">' + esc(t('nav_ad_sistem')) + '</button>';
+        '<button class="nav-item" data-stview="admin_akun" onclick="openStaffView(\'admin_akun\')">' + navSvg('ic-users') + '<span>' + esc(t('nav_ad_akun')) + '</span></button>' +
+        '<button class="nav-item" data-stview="admin_hak" onclick="openStaffView(\'admin_hak\')">' + navSvg('ic-shield') + '<span>' + esc(t('nav_ad_hak')) + '</span></button>' +
+        '<button class="nav-item" data-stview="admin_kelas" onclick="openStaffView(\'admin_kelas\')">' + navSvg('ic-school') + '<span>' + esc(t('nav_ad_kelas')) + '</span></button>' +
+        '<button class="nav-item" data-stview="admin_sistem" onclick="openStaffView(\'admin_sistem\')">' + navSvg('ic-settings') + '<span>' + esc(t('nav_ad_sistem')) + '</span></button>';
     }
     document.getElementById('staffNav').innerHTML = html;
   }
@@ -1439,7 +1447,9 @@
     APP.activeStaffView = view;
     APP.activeStaffParam = param;
     destroyCharts();
-    document.getElementById('staffSidebar').classList.remove('open');
+    toggleSidebar(false);
+    var mainEl = document.querySelector('.staff-main');
+    if (mainEl) mainEl.scrollTop = 0;
     document.querySelectorAll('#staffNav .nav-item, #staffSidebar .nav-item[data-stview]').forEach(function (b) {
       b.classList.toggle('active', b.getAttribute('data-stview') === view);
     });
