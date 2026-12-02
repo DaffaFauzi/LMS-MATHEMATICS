@@ -17,7 +17,7 @@
   <div id="loadingOverlay" class="loading-overlay hidden" role="status" aria-live="polite">
     <div class="loading-pill">
       <div class="spinner"></div>
-      <div id="loadingText" style="font-weight:700;color:#0f172a;">Memproses permintaan...</div>
+      <div id="loadingText" style="font-weight:700;" data-i18n="loading_default">Memuat MathSmart...</div>
     </div>
   </div>
 
@@ -27,13 +27,13 @@
       <div id="splashVisual" class="ms-float" style="display:inline-block;margin-bottom:10px;">
         <svg width="92" height="92"><use href="#ms-mascot"></use></svg>
       </div>
-      <div id="splashRoleBadge" class="pill" style="background:rgba(255,255,255,0.16);color:#fff;border-color:rgba(255,255,255,0.28);margin-bottom:10px;">Memuat Ruang Kerja</div>
-      <h2 id="splashTitle" style="color:#fff;font-size:1.55rem;margin-bottom:6px;">Selamat datang di MathSmart!</h2>
-      <p id="splashSubtitle" style="color:#cbd5e1;font-size:0.95rem;margin:0;">Sedang menyiapkan data kelas, materi, dan aktivitas terbaru Anda...</p>
+      <div id="splashRoleBadge" class="pill" style="background:rgba(255,255,255,0.16);color:#fff;border-color:rgba(255,255,255,0.28);margin-bottom:10px;" data-i18n="splash_badge">Memuat Ruang Kerja</div>
+      <h2 id="splashTitle" style="color:#fff;font-size:1.55rem;margin-bottom:6px;" data-i18n="splash_title">Selamat datang di MathSmart!</h2>
+      <p id="splashSubtitle" style="color:#cbd5e1;font-size:0.95rem;margin:0;" data-i18n="splash_subtitle">Sedang menyiapkan data kelas, materi, dan aktivitas terbaru Anda...</p>
       <div class="splash-progress-track">
         <div id="splashProgressFill" class="splash-progress-fill"></div>
       </div>
-      <div id="splashStepText" style="font-size:0.82rem;color:#93c5fd;font-weight:700;">Menyinkronkan sesi &amp; hak akses...</div>
+      <div id="splashStepText" style="font-size:0.82rem;color:#93c5fd;font-weight:700;" data-i18n="splash_step">Menyinkronkan sesi &amp; hak akses...</div>
     </div>
   </div>
 
@@ -52,6 +52,7 @@
     <?!= include('PartialAdmin'); ?>
   </div>
 
+  <?!= include('I18n'); ?>
   <?!= include('Script'); ?>
 </body>
 </html>

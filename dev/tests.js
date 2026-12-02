@@ -268,13 +268,25 @@ function run() {
     assert.strictEqual(backup.sheets.Pengguna[0].password_hash, undefined);
   });
 
-  test('12. Render HTML doGet() lengkap, sintaks JS valid, dan bebas alert()/confirm()', () => {
+  test('12. Render HTML doGet(), I18n ID/EN lengkap, Dark Mode CSS, sintaks JS valid, dan bebas alert()/confirm()', () => {
     const out = env.call('doGet');
     const html = out.getContent();
     assert.ok(html.includes('MathSmart'));
     assert.ok(html.includes('ms-mascot'));
     assert.ok(html.includes('siswaShell'));
     assert.ok(html.includes('staffShell'));
+    assert.ok(html.includes('body.dark-mode'));
+    assert.ok(html.includes('toggleTheme()'));
+    assert.ok(html.includes("setLang('en')"));
+
+    const i18nHtml = fs.readFileSync(path.join(__dirname, '..', 'src', 'I18n.html'), 'utf8');
+    const i18nMatch = i18nHtml.match(/<script>([\s\S]*)<\/script>/);
+    assert.ok(i18nMatch, 'Tag <script> di I18n.html tidak ditemukan');
+    const i18nCtx = vm.createContext({});
+    vm.runInContext(i18nMatch[1], i18nCtx, { filename: 'I18n.html' });
+    const idKeys = Object.keys(i18nCtx.I18N.id).sort();
+    const enKeys = Object.keys(i18nCtx.I18N.en).sort();
+    assert.deepStrictEqual(idKeys, enKeys, 'Kunci I18N id dan en harus sama persis');
 
     const scriptHtml = fs.readFileSync(path.join(__dirname, '..', 'src', 'Script.html'), 'utf8');
     const jsMatch = scriptHtml.match(/<script>([\s\S]*)<\/script>/);
