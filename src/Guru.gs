@@ -494,6 +494,47 @@ function guruDeleteUjian(session, id) {
   return { ok: true };
 }
 
+function guruDuplicateUjian(session, ujianId) {
+  var existing = findById('Ujian', ujianId);
+  if (!existing) throw new Error('Ujian tidak ditemukan.');
+  var permKey = examCategoryPermissionKey(existing.kategori);
+  requireGuruPermission(session, permKey, existing.kelas_id === '*' ? null : existing.kelas_id, existing.bab_no);
+
+  var targetKelas = existing.kelas_id;
+  if (session.user.role === 'guru' && targetKelas === '*' && session.permissions.kelas_ids.indexOf('*') < 0) {
+    targetKelas = session.permissions.kelas_ids[0] || '*';
+  }
+
+  var copyUjian = insertRow('Ujian', {
+    kategori: existing.kategori,
+    bab_no: existing.bab_no,
+    kelas_id: targetKelas,
+    judul: existing.judul + ' (Salinan)',
+    durasi_menit: existing.durasi_menit,
+    acak_soal: asBool(existing.acak_soal),
+    acak_pilihan: asBool(existing.acak_pilihan),
+    buka: existing.buka || '',
+    tutup: existing.tutup || '',
+    maks_percobaan: existing.maks_percobaan,
+    tampilkan_pembahasan: asBool(existing.tampilkan_pembahasan),
+    status: 'draft',
+    dibuat_oleh: session.user.id
+  }, 'UJN');
+
+  var links = readSheet('SoalUjian').filter(function (su) {
+    return String(su.ujian_id) === String(ujianId);
+  }).sort(function (a, b) {
+    return Number(a.urutan || 0) - Number(b.urutan || 0);
+  });
+  if (links.length > 0) {
+    insertRowsBatch('SoalUjian', links.map(function (l, idx) {
+      return { ujian_id: copyUjian.id, soal_id: l.soal_id, urutan: idx + 1 };
+    }), 'SUJ');
+  }
+  writeLog(session.user, 'GURU_DUPLICATE_UJIAN', copyUjian.id, 'Salin dari ' + ujianId);
+  return copyUjian;
+}
+
 // --- Koreksi Manual ---
 
 function guruGetKoreksiQueue(session, ujianIdFilter) {
@@ -834,7 +875,8 @@ function guruGetRekapNilai(session, filter) {
 
   return {
     kelasList: kelasList,
-    rows: rows
+    rows: rows,
+    schoolMeta: getSchoolMetaMap()
   };
 }
 

@@ -47,6 +47,8 @@ function apiCall(action, payload, token) {
       return listKelasForUser(session);
     case 'getBabList':
       return listBabAll();
+    case 'getSchoolMeta':
+      return getSchoolMetaMap();
 
     // --- Siswa ---
     case 'siswa.getDashboard':
@@ -146,6 +148,9 @@ function apiCall(action, payload, token) {
     case 'guru.deleteUjian':
       requireAuth(token, ['guru', 'admin']);
       return guruDeleteUjian(session, payload.id);
+    case 'guru.duplicateUjian':
+      requireAuth(token, ['guru', 'admin']);
+      return guruDuplicateUjian(session, payload.ujianId);
     case 'guru.getKoreksiQueue':
       requireAuth(token, ['guru', 'admin']);
       requireGuruPermission(session, 'koreksi_manual');
@@ -218,6 +223,9 @@ function apiCall(action, payload, token) {
     case 'admin.exportBackup':
       requireAuth(token, ['admin']);
       return adminExportBackup(session);
+    case 'admin.cleanupSessions':
+      requireAuth(token, ['admin']);
+      return adminCleanupExpiredSessions(session);
 
     default:
       throw new Error('Aksi API tidak dikenal: ' + action);
@@ -242,6 +250,15 @@ function handleUploadFile(session, payload) {
     // Guru mengunggah sesuai konteks
   }
   return uploadFileToDrive(sub, payload.fileName, payload.mimeType, payload.base64Data);
+}
+
+function getSchoolMetaMap() {
+  var rows = readSheet('Pengaturan');
+  var out = {};
+  for (var i = 0; i < rows.length; i++) {
+    out[rows[i].kunci] = rows[i].nilai;
+  }
+  return out;
 }
 
 function listBabAll() {

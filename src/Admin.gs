@@ -346,3 +346,13 @@ function adminExportBackup(session) {
   writeLog(session.user, 'ADMIN_EXPORT_BACKUP', 'SemuaSheet', 'Ekspor JSON');
   return backup;
 }
+
+function adminCleanupExpiredSessions(session) {
+  var nowMs = Date.now();
+  var deleted = deleteRowsWhere('Sesi', function (row) {
+    if (!row.kadaluarsa) return true;
+    return new Date(row.kadaluarsa).getTime() <= nowMs;
+  });
+  writeLog(session.user, 'ADMIN_CLEANUP_SESI', 'Sesi', { deleted: deleted });
+  return { ok: true, deleted: deleted };
+}

@@ -4,19 +4,26 @@
     token: sessionStorage.getItem('mathsmart_token') || '',
     lang: localStorage.getItem('mathsmart_lang') || 'id',
     theme: localStorage.getItem('mathsmart_theme') || 'light',
+    scale: localStorage.getItem('mathsmart_scale') || 'md',
     user: null,
     permissions: null,
     kelasList: [],
     babList: [],
+    schoolMeta: {},
     activeSiswaView: 'dashboard',
     activeSiswaParam: null,
     activeStaffView: 'dashboard',
     activeStaffParam: null,
-    examState: null, // { percobaan, ujian, soalList, answers, idx, remainingSeconds, timerId }
-    chartInstances: []
+    examState: null,
+    examFocus: false,
+    chartInstances: [],
+    ttsActive: false,
+    bankFilter: { bab: '', jenis: '', q: '', page: 1 },
+    userFilter: { role: '', status: '', q: '' },
+    logFilter: { role: '', q: '' }
   };
 
-  // === Helper I18n & Tema ===
+  // === Kamus & Lokalisasi Menyeluruh ===
   function t(key, vars) {
     var dict = I18N[APP.lang] || I18N.id;
     var val = (dict && dict[key] !== undefined) ? dict[key] : (I18N.id[key] !== undefined ? I18N.id[key] : key);
@@ -43,7 +50,33 @@
     return s;
   }
 
+  function babTitle(no, fallback) {
+    if (APP.lang === 'en' && BAB_TITLES_EN[Number(no)]) return BAB_TITLES_EN[Number(no)];
+    return fallback || '';
+  }
+
+  function kelasLabel(k) {
+    var name = typeof k === 'string' ? k : (k && k.nama_kelas ? k.nama_kelas : '-');
+    if (APP.lang === 'en') {
+      return name.replace(/^Kelas\s+/i, 'Class ');
+    }
+    return name;
+  }
+
+  function identitasKeyLabel(k) {
+    if (APP.lang === 'en' && IDENTITAS_KEY_EN[k]) return IDENTITAS_KEY_EN[k];
+    return k;
+  }
+
+  function annDisplay(a) {
+    if (APP.lang === 'en' && a && a.id && SEEDED_ANN_EN[a.id]) {
+      return { judul: SEEDED_ANN_EN[a.id].judul, isi: SEEDED_ANN_EN[a.id].isi };
+    }
+    return { judul: a.judul, isi: a.isi };
+  }
+
   function setLang(lang) {
+    stopSpeech();
     APP.lang = (lang === 'en') ? 'en' : 'id';
     localStorage.setItem('mathsmart_lang', APP.lang);
     applyPreferences();
@@ -68,9 +101,8 @@
     localStorage.setItem('mathsmart_theme', APP.theme);
     applyPreferences();
     if (APP.user) {
-      // Refresh chart colors jika ada grafik aktif
       if (APP.user.role === 'siswa' && APP.activeSiswaView === 'nilai') loadSiswaNilai();
-      if (APP.user.role !== 'siswa' && APP.activeStaffView === 'rekap') loadGuruRekap();
+      if (APP.user.role !== 'siswa' && APP.activeStaffView === 'rekap') loadGuruRekap(APP.activeStaffParam);
     }
   }
 
@@ -78,19 +110,29 @@
     setTheme(APP.theme === 'dark' ? 'light' : 'dark');
   }
 
+  function setStudentScale(scale) {
+    APP.scale = (scale === 'sm' || scale === 'lg') ? scale : 'md';
+    localStorage.setItem('mathsmart_scale', APP.scale);
+    applyPreferences();
+  }
+
   function applyPreferences() {
     document.documentElement.lang = APP.lang;
     document.title = t('app_title');
 
     var roleClass = (APP.user && APP.user.role !== 'siswa') ? 'theme-staff' : 'theme-siswa';
-    document.body.className = roleClass + (APP.theme === 'dark' ? ' dark-mode' : '');
+    var focusClass = (APP.examFocus && APP.activeSiswaView === 'examRunner') ? ' exam-focus-mode' : '';
+    document.body.className = roleClass + (APP.theme === 'dark' ? ' dark-mode' : '') + focusClass;
 
-    // Update tombol bahasa
+    var scaleVal = APP.scale === 'sm' ? '0.92' : (APP.scale === 'lg' ? '1.14' : '1');
+    document.documentElement.style.setProperty('--student-scale', scaleVal);
+
     document.querySelectorAll('.lang-btn').forEach(function (btn) {
       btn.classList.toggle('active', btn.getAttribute('data-lang') === APP.lang);
     });
-
-    // Update tombol tema
+    document.querySelectorAll('.scale-btn').forEach(function (btn) {
+      btn.classList.toggle('active', btn.getAttribute('data-scale') === APP.scale);
+    });
     document.querySelectorAll('.theme-toggle-btn').forEach(function (btn) {
       var ic = btn.querySelector('.theme-icon');
       var lb = btn.querySelector('.theme-label');
@@ -105,7 +147,6 @@
       }
     });
 
-    // Update elemen statis bertanda data-i18n
     document.querySelectorAll('[data-i18n]').forEach(function (el) {
       el.textContent = t(el.getAttribute('data-i18n'));
     });
@@ -125,6 +166,166 @@
       barSiswa: dark ? '#38bdf8' : '#0ea5e9',
       barStaff: dark ? '#60a5fa' : '#2563eb'
     };
+  }
+
+  // === Galeri Ilustrasi SVG Orisinal Bawaan (Bab 1, 3, 4, 5) ===
+  var SVG_GALLERY = [
+    {
+      code: 'svg://blok_ratusan',
+      id: 'Blok Nilai Tempat (Bab 1)',
+      en: 'Place Value Blocks (Ch 1)',
+      svg: '<svg viewBox="0 0 260 110" width="240" height="102"><rect x="10" y="15" width="70" height="70" rx="6" fill="#3b82f6" opacity="0.85"/><text x="45" y="55" text-anchor="middle" fill="#fff" font-weight="800" font-size="14">100</text><text x="45" y="102" text-anchor="middle" fill="currentColor" font-size="11">Ratusan</text><rect x="105" y="15" width="18" height="70" rx="4" fill="#10b981"/><rect x="128" y="15" width="18" height="70" rx="4" fill="#10b981"/><text x="125" y="102" text-anchor="middle" fill="currentColor" font-size="11">Puluhan</text><rect x="180" y="65" width="18" height="18" rx="4" fill="#f59e0b"/><rect x="204" y="65" width="18" height="18" rx="4" fill="#f59e0b"/><rect x="228" y="65" width="18" height="18" rx="4" fill="#f59e0b"/><text x="213" y="102" text-anchor="middle" fill="currentColor" font-size="11">Satuan</text></svg>'
+    },
+    {
+      code: 'svg://penggaris',
+      id: 'Penggaris cm & mm (Bab 3)',
+      en: 'Ruler cm & mm (Ch 3)',
+      svg: '<svg viewBox="0 0 260 100" width="240" height="92"><rect x="15" y="42" width="230" height="36" rx="5" fill="#fde047" stroke="#ca8a04" stroke-width="2"/><path d="M25 42v16M45 42v10M65 42v16M85 42v10M105 42v16M125 42v10M145 42v16M165 42v10M185 42v16M205 42v10M225 42v16" stroke="#1e293b" stroke-width="2"/><text x="25" y="72" text-anchor="middle" fill="#1e293b" font-size="10" font-weight="800">0</text><text x="65" y="72" text-anchor="middle" fill="#1e293b" font-size="10" font-weight="800">1</text><text x="105" y="72" text-anchor="middle" fill="#1e293b" font-size="10" font-weight="800">2</text><text x="145" y="72" text-anchor="middle" fill="#1e293b" font-size="10" font-weight="800">3</text><text x="185" y="72" text-anchor="middle" fill="#1e293b" font-size="10" font-weight="800">4</text><text x="225" y="72" text-anchor="middle" fill="#1e293b" font-size="10" font-weight="800">5 cm</text><rect x="25" y="18" width="120" height="14" rx="4" fill="#ef4444"/><polygon points="145,18 160,25 145,32" fill="#f59e0b"/></svg>'
+    },
+    {
+      code: 'svg://timbangan',
+      id: 'Timbangan kg & gram (Bab 3)',
+      en: 'Scale kg & grams (Ch 3)',
+      svg: '<svg viewBox="0 0 240 110" width="220" height="100"><rect x="65" y="38" width="110" height="60" rx="10" fill="#3b82f6"/><circle cx="120" cy="68" r="22" fill="#fff"/><line x1="120" y1="68" x2="132" y2="56" stroke="#dc2626" stroke-width="3" stroke-linecap="round"/><rect x="85" y="26" width="70" height="10" rx="4" fill="#94a3b8"/><path d="M95 26l5-16h40l5 16z" fill="#f59e0b"/><text x="120" y="22" text-anchor="middle" fill="#fff" font-size="10" font-weight="800">1 kg</text></svg>'
+    },
+    {
+      code: 'svg://garis_sinar_ruas',
+      id: 'Garis, Sinar & Ruas Garis (Bab 4)',
+      en: 'Line, Ray & Line Segment (Ch 4)',
+      svg: '<svg viewBox="0 0 260 115" width="240" height="106"><line x1="25" y1="22" x2="235" y2="22" stroke="#2563eb" stroke-width="3"/><polygon points="20,22 30,17 30,27" fill="#2563eb"/><polygon points="240,22 230,17 230,27" fill="#2563eb"/><text x="130" y="14" text-anchor="middle" fill="currentColor" font-size="10" font-weight="700">Garis CD</text><circle cx="40" cy="58" r="4" fill="#16a34a"/><line x1="40" y1="58" x2="225" y2="58" stroke="#16a34a" stroke-width="3"/><polygon points="232,58 222,53 222,63" fill="#16a34a"/><text x="130" y="50" text-anchor="middle" fill="currentColor" font-size="10" font-weight="700">Sinar Garis AB</text><circle cx="50" cy="94" r="4" fill="#dc2626"/><circle cx="210" cy="94" r="4" fill="#dc2626"/><line x1="50" y1="94" x2="210" y2="94" stroke="#dc2626" stroke-width="3"/><text x="130" y="86" text-anchor="middle" fill="currentColor" font-size="10" font-weight="700">Ruas Garis KL</text></svg>'
+    },
+    {
+      code: 'svg://sudut_jenis',
+      id: 'Jenis-Jenis Sudut (Bab 4)',
+      en: 'Types of Angles (Ch 4)',
+      svg: '<svg viewBox="0 0 260 105" width="240" height="96"><polyline points="55,22 25,65 70,65" fill="none" stroke="#16a34a" stroke-width="3"/><text x="45" y="88" text-anchor="middle" fill="currentColor" font-size="10" font-weight="700">Lancip</text><polyline points="105,22 105,65 148,65" fill="none" stroke="#2563eb" stroke-width="3"/><rect x="105" y="55" width="10" height="10" fill="none" stroke="#2563eb" stroke-width="1.5"/><text x="125" y="88" text-anchor="middle" fill="currentColor" font-size="10" font-weight="700">Siku-siku 90°</text><polyline points="175,30 205,65 248,65" fill="none" stroke="#f59e0b" stroke-width="3"/><text x="210" y="88" text-anchor="middle" fill="currentColor" font-size="10" font-weight="700">Tumpul</text></svg>'
+    },
+    {
+      code: 'svg://sejajar_tegak_lurus',
+      id: 'Garis Sejajar & Tegak Lurus (Bab 4)',
+      en: 'Parallel & Perpendicular (Ch 4)',
+      svg: '<svg viewBox="0 0 260 105" width="240" height="96"><line x1="20" y1="30" x2="110" y2="30" stroke="#2563eb" stroke-width="3"/><line x1="20" y1="60" x2="110" y2="60" stroke="#2563eb" stroke-width="3"/><text x="65" y="88" text-anchor="middle" fill="currentColor" font-size="11" font-weight="700">AB // CD</text><line x1="150" y1="68" x2="240" y2="68" stroke="#dc2626" stroke-width="3"/><line x1="195" y1="18" x2="195" y2="68" stroke="#dc2626" stroke-width="3"/><rect x="195" y="58" width="10" height="10" fill="none" stroke="#dc2626" stroke-width="1.5"/><text x="195" y="88" text-anchor="middle" fill="currentColor" font-size="11" font-weight="700">AB ⊥ BC</text></svg>'
+    },
+    {
+      code: 'svg://bangun_datar',
+      id: 'Bangun Datar Sederhana (Bab 4)',
+      en: 'Basic Plane Figures (Ch 4)',
+      svg: '<svg viewBox="0 0 260 95" width="240" height="88"><polygon points="35,18 12,68 58,68" fill="#dbeafe" stroke="#2563eb" stroke-width="2.5"/><text x="35" y="86" text-anchor="middle" fill="currentColor" font-size="9">Segitiga</text><rect x="75" y="20" width="46" height="46" fill="#dcfce7" stroke="#16a34a" stroke-width="2.5"/><text x="98" y="86" text-anchor="middle" fill="currentColor" font-size="9">Persegi</text><rect x="135" y="25" width="60" height="38" fill="#fef3c7" stroke="#d97706" stroke-width="2.5"/><text x="165" y="86" text-anchor="middle" fill="currentColor" font-size="9">Persegi Pjg</text><circle cx="230" cy="44" r="22" fill="#ede9fe" stroke="#7c3aed" stroke-width="2.5"/><text x="230" y="86" text-anchor="middle" fill="currentColor" font-size="9">Lingkaran</text></svg>'
+    },
+    {
+      code: 'svg://tabel_turus',
+      id: 'Contoh Tabel Turus (Bab 5)',
+      en: 'Tally Table Example (Ch 5)',
+      svg: '<svg viewBox="0 0 240 95" width="220" height="88"><rect x="15" y="10" width="210" height="75" rx="8" fill="none" stroke="#64748b" stroke-width="2"/><line x1="15" y1="35" x2="225" y2="35" stroke="#64748b" stroke-width="2"/><line x1="90" y1="10" x2="90" y2="85" stroke="#64748b" stroke-width="2"/><line x1="165" y1="10" x2="165" y2="85" stroke="#64748b" stroke-width="2"/><text x="52" y="27" text-anchor="middle" fill="currentColor" font-size="11" font-weight="800">Data</text><text x="128" y="27" text-anchor="middle" fill="currentColor" font-size="11" font-weight="800">Turus</text><text x="195" y="27" text-anchor="middle" fill="currentColor" font-size="11" font-weight="800">Jml</text><text x="52" y="64" text-anchor="middle" fill="currentColor" font-size="12">Merah</text><path d="M110 50v20M117 50v20M124 50v20M131 50v20" stroke="#2563eb" stroke-width="2.5"/><line x1="107" y1="68" x2="135" y2="52" stroke="#dc2626" stroke-width="2.5"/><text x="195" y="64" text-anchor="middle" fill="currentColor" font-size="12" font-weight="800">5</text></svg>'
+    }
+  ];
+
+  function renderIllustrationHtml(url, altText, maxHeight) {
+    if (!url) return '';
+    var s = String(url).trim();
+    if (s.indexOf('svg://') === 0) {
+      var found = SVG_GALLERY.find(function (g) { return g.code === s; });
+      if (!found) return '';
+      return '<div class="built-in-svg-card" title="' + esc(t('img_zoom_hint')) + '" onclick="openImageLightbox(\'' + esc(s) + '\')">' + found.svg + '</div>';
+    }
+    return '<img class="zoomable-img" src="' + esc(s) + '" alt="' + esc(altText || '') + '" title="' + esc(t('img_zoom_hint')) + '" onclick="openImageLightbox(\'' + esc(s) + '\')" style="max-width:100%;max-height:' + (maxHeight || 320) + 'px;border-radius:12px;border:1px solid var(--border);"/>';
+  }
+
+  function openImageLightbox(url) {
+    var inner = (url.indexOf('svg://') === 0)
+      ? (function () {
+          var f = SVG_GALLERY.find(function (g) { return g.code === url; });
+          return f ? '<div style="transform:scale(1.25);padding:20px;display:inline-block;">' + f.svg + '</div>' : '';
+        })()
+      : '<img src="' + esc(url) + '" style="max-width:100%;max-height:72vh;border-radius:12px;"/>';
+    openModal('<div class="text-center">' + inner + '<div class="mt-2"><button class="btn btn-outline" onclick="closeModal()">' + esc(t('btn_close')) + '</button></div></div>');
+  }
+
+  function openSvgGalleryPicker(targetInputId) {
+    var grid = '<div class="svg-gallery-grid mt-2">' + SVG_GALLERY.map(function (g) {
+      return '<div class="svg-gallery-item" onclick="pickBuiltInSvg(\'' + esc(targetInputId) + '\',\'' + esc(g.code) + '\')">' +
+        g.svg + '<div class="small" style="font-weight:700;margin-top:4px;">' + esc(APP.lang === 'en' ? g.en : g.id) + '</div></div>';
+    }).join('') + '</div>';
+    openModal('<h3>' + esc(t('svg_gallery_title')) + '</h3><p class="muted small">' + esc(t('svg_gallery_desc')) + '</p>' + grid +
+      '<div class="mt-2 text-right"><button class="btn btn-outline" onclick="closeModal()">' + esc(t('btn_cancel')) + '</button></div>');
+  }
+
+  function pickBuiltInSvg(targetInputId, code) {
+    var inp = document.getElementById(targetInputId);
+    if (inp) inp.value = code;
+    closeModal();
+  }
+
+  // === Text-to-Speech (Ramah Anak) ===
+  function stopSpeech() {
+    APP.ttsActive = false;
+    if (window.speechSynthesis) {
+      try { window.speechSynthesis.cancel(); } catch (e) {}
+    }
+    var btn = document.getElementById('btnTtsToggle');
+    if (btn) btn.textContent = t('btn_listen');
+  }
+
+  function toggleSpeakText(rawHtmlOrText) {
+    if (!window.speechSynthesis || typeof SpeechSynthesisUtterance === 'undefined') {
+      showToast(t('tts_not_supported'), 'info');
+      return;
+    }
+    if (APP.ttsActive) {
+      stopSpeech();
+      return;
+    }
+    var tmp = document.createElement('div');
+    tmp.innerHTML = String(rawHtmlOrText || '').replace(/\[\[TURUS5\]\]/g, '5');
+    var plain = (tmp.textContent || tmp.innerText || '').replace(/\s+/g, ' ').trim();
+    if (!plain) return;
+
+    var utter = new SpeechSynthesisUtterance(plain);
+    utter.lang = APP.lang === 'en' ? 'en-US' : 'id-ID';
+    utter.rate = 0.95;
+    utter.onend = function () { stopSpeech(); };
+    utter.onerror = function () { stopSpeech(); };
+    APP.ttsActive = true;
+    var btn = document.getElementById('btnTtsToggle');
+    if (btn) btn.textContent = t('btn_stop_listen');
+    window.speechSynthesis.speak(utter);
+  }
+
+  // === Selebrasi Konfeti Ringan ===
+  function launchCelebration() {
+    if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    var wrap = document.getElementById('confettiContainer');
+    if (!wrap) return;
+    var colors = ['#38bdf8', '#22c55e', '#facc15', '#ec4899', '#8b5cf6'];
+    for (var i = 0; i < 28; i++) {
+      var p = document.createElement('div');
+      p.className = 'confetti-piece';
+      p.style.left = Math.floor(Math.random() * 98) + '%';
+      p.style.background = colors[i % colors.length];
+      p.style.animationDelay = (Math.random() * 0.4).toFixed(2) + 's';
+      wrap.appendChild(p);
+      (function (el) {
+        setTimeout(function () { if (el.parentNode) el.parentNode.removeChild(el); }, 2300);
+      })(p);
+    }
+  }
+
+  // === Skeleton & Splash ===
+  function renderSkeletonHtml(cardsCount) {
+    var out = '<div class="grid grid-2">';
+    for (var i = 0; i < (cardsCount || 4); i++) {
+      out += '<div class="card"><div class="skeleton-line" style="width:40%;"></div><div class="skeleton-line" style="width:85%;"></div><div class="skeleton-line" style="width:65%;"></div></div>';
+    }
+    return out + '</div>';
+  }
+
+  function showPostLoginSplash(user) {
+    var el = document.getElementById('postLoginSplash');
+    if (!el) return;
+    document.getElementById('splashRoleBadge').textContent = t('role_' + user.role).toUpperCase();
+    document.getElementById('splashTitle').textContent = t('toast_welcome', { name: user.nama });
+    el.classList.remove('hidden');
+    setTimeout(function () { el.classList.add('hidden'); }, 650);
   }
 
   // === Wrapper google.script.run berbasis Promise ===
@@ -207,7 +408,6 @@
       .replace(/'/g, '&#39;');
   }
 
-  // Render dinamis turus kelompok lima dari penanda teks [[TURUS5]] (bukan gambar statis)
   function makeTallySvgHtml() {
     return '<span class="tally-5" title="5" aria-label="5">' +
       '<svg width="34" height="22" viewBox="0 0 34 22" style="vertical-align:middle;">' +
@@ -265,7 +465,6 @@
     }
   }
 
-  // === Upload File Helper (Drive via Server) ===
   function uploadImageOrPdf(fileInput, folder, onDone) {
     var file = fileInput && fileInput.files && fileInput.files[0];
     if (!file) return;
@@ -290,16 +489,18 @@
     reader.readAsDataURL(file);
   }
 
-  // === Autentikasi & Boot ===
+  // === Autentikasi, Boot & Shortcut Ujian ===
   window.addEventListener('DOMContentLoaded', function () {
     applyPreferences();
     document.getElementById('modalBackdrop').addEventListener('click', function (e) {
       if (e.target.id === 'modalBackdrop') closeModal();
     });
+    document.addEventListener('keydown', handleGlobalKeydown);
+
     if (APP.token) {
       gasCall('checkSession', {}, { silent: false, suppressErrorToast: true, loadingText: t('loading_session') })
         .then(function (res) {
-          onAuthSuccess(res);
+          onAuthSuccess(res, false);
         })
         .catch(function () {
           APP.token = '';
@@ -311,8 +512,34 @@
     }
   });
 
+  function handleGlobalKeydown(e) {
+    if (!APP.examState || APP.activeSiswaView !== 'examRunner') return;
+    var tag = (e.target && e.target.tagName) ? e.target.tagName.toLowerCase() : '';
+    if (tag === 'input' || tag === 'textarea' || tag === 'select' || (e.target && e.target.isContentEditable)) return;
+
+    var st = APP.examState;
+    if (e.key === 'ArrowLeft' && st.idx > 0) {
+      e.preventDefault();
+      goExamQuestion(st.idx - 1);
+    } else if (e.key === 'ArrowRight' && st.idx < st.soalList.length - 1) {
+      e.preventDefault();
+      goExamQuestion(st.idx + 1);
+    } else {
+      var q = st.soalList[st.idx];
+      if (q && (q.jenis === 'pg' || q.jenis === 'bs')) {
+        var idxMap = { '1': 0, '2': 1, '3': 2, '4': 3, 'a': 0, 'b': 1, 'c': 2, 'd': 3 };
+        var kLower = String(e.key || '').toLowerCase();
+        if (idxMap[kLower] !== undefined && q.opsi[idxMap[kLower]]) {
+          selectExamOption(q.id, q.opsi[idxMap[kLower]].key);
+        }
+      }
+    }
+  }
+
   function showLoginScreen() {
+    stopSpeech();
     clearExamTimer();
+    APP.examFocus = false;
     APP.user = null;
     applyPreferences();
     document.getElementById('viewLogin').classList.remove('hidden');
@@ -326,30 +553,36 @@
     var password = document.getElementById('loginPassword').value;
     gasCall('login', { username: username, password: password }, { loadingText: t('loading_login') })
       .then(function (res) {
-        showToast(t('toast_welcome', { name: res.user.nama }), 'success');
-        onAuthSuccess(res);
+        onAuthSuccess(res, true);
       });
     return false;
   }
 
-  function onAuthSuccess(res) {
+  function onAuthSuccess(res, withSplash) {
     APP.token = res.token;
     APP.user = res.user;
     APP.permissions = res.permissions;
     sessionStorage.setItem('mathsmart_token', res.token);
 
+    if (withSplash) showPostLoginSplash(res.user);
+
     Promise.all([
       gasCall('getKelasList', {}, { silent: true }),
-      gasCall('getBabList', {}, { silent: true })
+      gasCall('getBabList', {}, { silent: true }),
+      gasCall('getSchoolMeta', {}, { silent: true }).catch(function () { return {}; })
     ]).then(function (lists) {
       APP.kelasList = lists[0] || [];
       APP.babList = lists[1] || [];
+      APP.schoolMeta = lists[2] || {};
       renderRoleShell();
+      if (withSplash) showToast(t('toast_welcome', { name: res.user.nama }), 'success');
     });
   }
 
   function handleLogout() {
+    stopSpeech();
     clearExamTimer();
+    APP.examFocus = false;
     gasCall('logout', {}, { silent: true }).catch(function () {});
     APP.token = '';
     APP.user = null;
@@ -379,15 +612,15 @@
   }
 
   function updateSiswaHeader() {
-    var kelasNames = (APP.kelasList || []).map(function (k) { return k.nama_kelas; }).join(', ') || t('siswa_kelas_default');
+    var kelasNames = (APP.kelasList || []).map(kelasLabel).join(', ') || t('siswa_kelas_default');
     document.getElementById('siswaHeaderSub').textContent = APP.user.nama + ' • ' + kelasNames;
     document.getElementById('siswaHeaderPts').textContent = t('siswa_pts_pill', { poin: APP.user.poin || 0, level: APP.user.level || 1 });
   }
 
-  // === Profil, Preferensi & Ganti Password (Semua Role) ===
+  // === Profil, Preferensi & Ganti Password ===
   function renderProfileHtml() {
     var u = APP.user;
-    var kelasStr = (APP.kelasList || []).map(function (k) { return k.nama_kelas; }).join(', ') || '-';
+    var kelasStr = (APP.kelasList || []).map(kelasLabel).join(', ') || '-';
     return '<div class="grid grid-2">' +
       '<div class="card">' +
         '<h3>' + esc(t('profile_title')) + '</h3>' +
@@ -409,6 +642,12 @@
                 '<button type="button" class="pref-btn ' + (APP.theme === 'light' ? 'active' : '') + '" onclick="setTheme(\'light\')">☀️ ' + esc(t('theme_light')) + '</button>' +
                 '<button type="button" class="pref-btn ' + (APP.theme === 'dark' ? 'active' : '') + '" onclick="setTheme(\'dark\')">🌙 ' + esc(t('theme_dark')) + '</button>' +
               '</div></div>' +
+            (u.role === 'siswa' ? '<div><div class="small muted mb-1">' + esc(t('pref_text_size')) + '</div>' +
+              '<div class="pref-pill-group">' +
+                '<button type="button" class="pref-btn ' + (APP.scale === 'sm' ? 'active' : '') + '" onclick="setStudentScale(\'sm\')">' + esc(t('size_sm')) + '</button>' +
+                '<button type="button" class="pref-btn ' + (APP.scale === 'md' ? 'active' : '') + '" onclick="setStudentScale(\'md\')">' + esc(t('size_md')) + '</button>' +
+                '<button type="button" class="pref-btn ' + (APP.scale === 'lg' ? 'active' : '') + '" onclick="setStudentScale(\'lg\')">' + esc(t('size_lg')) + '</button>' +
+              '</div></div>' : '') +
           '</div>' +
         '</div>' +
       '</div>' +
@@ -439,13 +678,21 @@
   // ANTARMUKA SISWA
   // =========================================================================
   function openSiswaView(view, param) {
+    stopSpeech();
     if (APP.examState && view !== 'examRunner') {
       showConfirmModal(t('s_exit_exam_title'), t('s_exit_exam_msg'), t('s_exit_exam_ok'), function () {
         clearExamTimer();
         APP.examState = null;
+        APP.examFocus = false;
+        applyPreferences();
         openSiswaView(view, param);
       }, true);
       return;
+    }
+
+    if (view !== 'examRunner' && APP.examFocus) {
+      APP.examFocus = false;
+      applyPreferences();
     }
 
     APP.activeSiswaView = view;
@@ -471,7 +718,8 @@
   }
 
   function loadSiswaDashboard() {
-    gasCall('siswa.getDashboard', {}).then(function (d) {
+    document.getElementById('siswaMain').innerHTML = renderSkeletonHtml(4);
+    gasCall('siswa.getDashboard', {}, { silent: true }).then(function (d) {
       APP.user = d.user;
       updateSiswaHeader();
       var html = '';
@@ -491,7 +739,7 @@
       d.babProgress.forEach(function (bp) {
         html += '<div class="card" style="cursor:pointer;" onclick="openSiswaView(\'materi\',' + bp.no + ')">' +
           '<div class="flex justify-between items-center mb-1"><span class="pill">' + esc(t('bab_n', { n: bp.no })) + '</span><span class="small muted">' + bp.selesai + '/' + bp.total + '</span></div>' +
-          '<h4>' + esc(bp.judul) + '</h4>' +
+          '<h4>' + esc(babTitle(bp.no, bp.judul)) + '</h4>' +
           '<div class="progress-track mt-1"><div class="progress-fill" style="width:' + bp.persen + '%;"></div></div>' +
           '<div class="small muted mt-1">' + esc(t('s_pct_done', { pct: bp.persen })) + '</div>' +
         '</div>';
@@ -528,7 +776,8 @@
       if (d.announcements && d.announcements.length) {
         html += '<div class="card mt-2"><h3>' + esc(t('s_latest_ann')) + '</h3>';
         d.announcements.forEach(function (a) {
-          html += '<div class="card-soft mb-1"><strong>' + (a.penting ? '⭐ ' : '') + esc(a.judul) + '</strong><div class="small">' + esc(a.isi) + '</div></div>';
+          var disp = annDisplay(a);
+          html += '<div class="card-soft mb-1"><strong>' + (a.penting ? '⭐ ' : '') + esc(disp.judul) + '</strong><div class="small">' + esc(disp.isi) + '</div></div>';
         });
         html += '</div>';
       }
@@ -539,22 +788,23 @@
 
   function loadSiswaMateri(babFilter) {
     APP.activeSiswaParam = babFilter || null;
-    gasCall('siswa.getMateriList', { babNo: babFilter || null }).then(function (d) {
+    document.getElementById('siswaMain').innerHTML = renderSkeletonHtml(4);
+    gasCall('siswa.getMateriList', { babNo: babFilter || null }, { silent: true }).then(function (d) {
       var activeBab = babFilter ? Number(babFilter) : 1;
       var curBab = d.babs.find(function (b) { return b.no === activeBab; }) || d.babs[0];
       var html = '<div class="flex flex-wrap gap-1 mb-2">';
       d.babs.forEach(function (b) {
-        html += '<button class="btn btn-sm ' + (b.no === activeBab ? '' : 'btn-outline') + '" onclick="loadSiswaMateri(' + b.no + ')">' + esc(t('bab_n', { n: b.no })) + ': ' + esc(b.judul) + '</button>';
+        html += '<button class="btn btn-sm ' + (b.no === activeBab ? '' : 'btn-outline') + '" onclick="loadSiswaMateri(' + b.no + ')">' + esc(t('bab_n', { n: b.no })) + ': ' + esc(babTitle(b.no, b.judul)) + '</button>';
       });
       html += '</div>';
 
       if (curBab) {
         html += '<div class="card mb-2" style="border-left:5px solid var(--primary);">' +
-          '<div class="flex justify-between items-center flex-wrap gap-1"><div><span class="pill">' + esc(t('bab_n', { n: curBab.no })) + '</span><h2 style="margin-top:6px;">' + esc(curBab.judul) + '</h2></div></div>' +
+          '<div class="flex justify-between items-center flex-wrap gap-1"><div><span class="pill">' + esc(t('bab_n', { n: curBab.no })) + '</span><h2 style="margin-top:6px;">' + esc(babTitle(curBab.no, curBab.judul)) + '</h2></div></div>' +
           '<div class="grid grid-2 mt-1">' +
             '<div class="card-soft"><strong>' + esc(t('s_bab_identity')) + '</strong><div class="small mt-1">' +
               Object.keys(curBab.identitas || {}).map(function (k) {
-                return '<div><strong>' + esc(k) + ':</strong> ' + esc(curBab.identitas[k]) + '</div>';
+                return '<div><strong>' + esc(identitasKeyLabel(k)) + ':</strong> ' + esc(curBab.identitas[k]) + '</div>';
               }).join('') +
             '</div></div>' +
             '<div class="card-soft"><strong>' + esc(t('s_bab_goals')) + '</strong><ul class="small" style="margin:6px 0 0 18px;padding:0;">' +
@@ -589,7 +839,12 @@
     APP.activeSiswaParam = materiId;
     gasCall('siswa.getMateriDetail', { materiId: materiId }).then(function (d) {
       var m = d.materi;
-      var html = '<button class="btn btn-outline btn-sm mb-2" onclick="openSiswaView(\'materi\',' + Number(m.bab_no) + ')">' + esc(t('s_back_bab', { n: Number(m.bab_no) })) + '</button>';
+      APP._currentSpeakHtml = m.judul + '. ' + (m.isi_html || '');
+      var html = '<div class="flex justify-between items-center flex-wrap gap-1 mb-2">' +
+        '<button class="btn btn-outline btn-sm" onclick="openSiswaView(\'materi\',' + Number(m.bab_no) + ')">' + esc(t('s_back_bab', { n: Number(m.bab_no) })) + '</button>' +
+        '<button id="btnTtsToggle" class="btn btn-outline btn-sm" onclick="toggleSpeakText(APP._currentSpeakHtml)">' + esc(t('btn_listen')) + '</button>' +
+      '</div>';
+
       html += '<div class="card">';
       html += '<div class="flex justify-between items-center flex-wrap gap-1 mb-2">' +
         '<div><span class="pill">' + esc(t('bab_n', { n: Number(m.bab_no) })) + '</span><h2 style="margin-top:6px;">' + esc(m.judul) + '</h2></div>' +
@@ -597,7 +852,7 @@
       '</div>';
 
       if (m.gambar_url) {
-        html += '<div class="mb-2 text-center"><img src="' + esc(m.gambar_url) + '" alt="Ilustrasi" style="max-width:100%;max-height:360px;border-radius:12px;border:1px solid var(--border);"/></div>';
+        html += '<div class="mb-2 text-center">' + renderIllustrationHtml(m.gambar_url, m.judul, 360) + '</div>';
       }
       if (d.youtubeId) {
         html += '<div class="mb-2" style="position:relative;padding-bottom:56.25%;height:0;overflow:hidden;border-radius:12px;">' +
@@ -626,6 +881,7 @@
         APP.user = r.user;
         updateSiswaHeader();
       }
+      if (r.newlyCompleted) launchCelebration();
       showToast(r.newlyCompleted ? t('s_toast_materi_new') : t('s_toast_materi_old'), 'success');
       loadSiswaMateriDetail(materiId);
     });
@@ -645,7 +901,7 @@
 
           html += '<div class="card">' +
             '<div class="flex justify-between items-center flex-wrap gap-1 mb-1">' +
-              '<div><span class="pill small">' + esc(t('bab_n', { n: tg.bab_no })) + '</span> <strong style="font-size:1.08rem;">' + esc(tg.judul) + '</strong></div>' +
+              '<div><span class="pill small">' + esc(t('bab_n', { n: tg.bab_no })) + '</span> <strong style="font-size:1.08em;">' + esc(tg.judul) + '</strong></div>' +
               badge +
             '</div>' +
             '<div class="small muted mb-1">' + esc(t('s_due', { date: tg.tenggat || '-' })) + ' • ' + esc(t('s_max_score', { maks: tg.skor_maks })) + '</div>' +
@@ -694,10 +950,8 @@
     gasCall('siswa.getUjianList', { kategori: katFilter }).then(function (list) {
       var tabs = [
         { k: '', label: t('s_tab_all') },
-        { k: 'latihan', label: t('cat_latihan') },
-        { k: 'evaluasi_bab', label: t('cat_evaluasi_bab') },
-        { k: 'uts', label: t('cat_uts') },
-        { k: 'uas', label: t('cat_uas') }
+        { k: 'latihan_all', label: t('s_tab_latihan_eval') },
+        { k: 'uts_uas', label: t('s_tab_uts_uas') }
       ];
       var html = '<h2 class="mb-1">' + esc(t('s_ujian_title')) + '</h2>' +
         '<div class="flex flex-wrap gap-1 mb-2">' +
@@ -711,13 +965,15 @@
       } else {
         html += '<div class="grid grid-2">';
         list.forEach(function (u) {
+          var rc = u.rincian_soal || { pg: 0, isian_singkat: 0, essay: 0 };
           html += '<div class="card">' +
             '<div class="flex justify-between items-center mb-1">' +
               '<span class="pill">' + esc(kategoriLabel(u.kategori)) + '</span>' +
               '<span class="small muted">' + esc(t('s_soal_count_dur', { count: u.jumlah_soal, dur: u.durasi_menit })) + '</span>' +
             '</div>' +
             '<h3>' + esc(u.judul) + '</h3>' +
-            '<div class="small muted mb-2">' + esc(t('s_bab_attempts', { bab: u.bab_no, used: u.jumlah_percobaan, max: u.maks_percobaan })) + '</div>';
+            '<div class="small muted">' + esc(t('s_bab_attempts', { bab: u.bab_no, used: u.jumlah_percobaan, max: u.maks_percobaan })) + '</div>' +
+            '<div class="small muted mb-2">' + esc(t('s_soal_breakdown', { pg: rc.pg, isian: rc.isian_singkat, essay: rc.essay })) + '</div>';
 
           if (u.bisa_kerjakan) {
             html += '<button class="btn btn-lg ' + (u.percobaan_berjalan_id ? 'btn-accent' : '') + '" onclick="startSiswaUjian(\'' + esc(u.id) + '\')">' +
@@ -752,11 +1008,25 @@
         openSiswaAttemptResult(res.result.percobaan.id);
         return;
       }
+      // Pulihkan cadangan lokal jika ada jawaban belum tersinkron
+      var answers = res.savedAnswers || {};
+      try {
+        var localRaw = localStorage.getItem('ms_exam_backup_' + res.percobaan.id);
+        if (localRaw) {
+          var localAns = JSON.parse(localRaw);
+          for (var sid in localAns) {
+            if (!answers[sid] && localAns[sid]) {
+              answers[sid] = localAns[sid];
+            }
+          }
+        }
+      } catch (e) {}
+
       APP.examState = {
         percobaan: res.percobaan,
         ujian: res.ujian,
         soalList: res.soalList,
-        answers: res.savedAnswers || {},
+        answers: answers,
         idx: 0,
         remainingSeconds: res.remainingSeconds,
         timerId: null,
@@ -766,6 +1036,12 @@
       renderExamRunner();
       startExamTimer();
     });
+  }
+
+  function toggleExamFocusMode() {
+    APP.examFocus = !APP.examFocus;
+    applyPreferences();
+    renderExamRunner();
   }
 
   function clearExamTimer() {
@@ -804,17 +1080,21 @@
   function renderExamRunner() {
     var st = APP.examState;
     if (!st) return;
+    stopSpeech();
     var q = st.soalList[st.idx];
     var curAns = st.answers[q.id] || '';
     var answeredCount = st.soalList.filter(function (item) {
       return String(st.answers[item.id] || '').trim() !== '';
     }).length;
 
+    APP._currentSpeakHtml = q.teks + (q.opsi && q.opsi.length ? '. ' + q.opsi.map(function (o) { return o.label + '. ' + o.teks; }).join('. ') : '');
+
     var html = '<div class="exam-header-sticky">' +
       '<div><strong>' + esc(st.ujian.judul) + '</strong>' +
         '<div class="small muted">' + esc(t('s_answered_progress', { answered: answeredCount, total: st.soalList.length })) + ' • <span id="examSaveBadge">' + esc(t(st.saveKey)) + '</span></div>' +
       '</div>' +
-      '<div class="flex items-center gap-1">' +
+      '<div class="flex flex-wrap items-center gap-1">' +
+        '<button class="btn btn-sm btn-outline" onclick="toggleExamFocusMode()">' + esc(APP.examFocus ? t('s_focus_off') : t('s_focus_on')) + '</button>' +
         '<div id="examTimerDisplay" class="exam-timer ' + (st.remainingSeconds !== null && st.remainingSeconds <= 120 ? 'urgent' : '') + '">' + formatSeconds(st.remainingSeconds) + '</div>' +
         '<button class="btn btn-success" onclick="confirmSubmitExam()">' + esc(t('s_submit_exam_btn')) + '</button>' +
       '</div>' +
@@ -828,17 +1108,18 @@
         var cls = 'q-num-btn' + (i === st.idx ? ' current' : (hasAns ? ' answered' : ''));
         return '<button class="' + cls + '" onclick="goExamQuestion(' + i + ')">' + (i + 1) + '</button>';
       }).join('') +
-      '</div></div>';
+      '</div><div class="small muted mt-1">' + esc(t('s_kbd_hint')) + '</div></div>';
 
     html += '<div class="card">' +
-      '<div class="flex justify-between items-center mb-1">' +
-        '<span class="pill">' + esc(t('s_q_of', { idx: st.idx + 1, total: st.soalList.length })) + '</span>' +
-        '<span class="pill pill-muted">' + esc(t('s_weight_pts', { bobot: q.bobot })) + '</span>' +
+      '<div class="flex justify-between items-center flex-wrap gap-1 mb-1">' +
+        '<div class="flex items-center gap-1"><span class="pill">' + esc(t('s_q_of', { idx: st.idx + 1, total: st.soalList.length })) + '</span>' +
+        '<span class="pill pill-muted">' + esc(t('s_weight_pts', { bobot: q.bobot })) + '</span></div>' +
+        '<button id="btnTtsToggle" class="btn btn-sm btn-outline" onclick="toggleSpeakText(APP._currentSpeakHtml)">' + esc(t('btn_listen')) + '</button>' +
       '</div>' +
-      '<div style="font-size:1.08rem;font-weight:700;margin:10px 0 14px;">' + renderMathText(q.teks, false) + '</div>';
+      '<div style="font-size:1.1em;font-weight:700;margin:10px 0 14px;">' + renderMathText(q.teks, false) + '</div>';
 
     if (q.gambar_url) {
-      html += '<div class="mb-2"><img src="' + esc(q.gambar_url) + '" alt="Gambar soal" style="max-width:100%;max-height:300px;border-radius:12px;border:1px solid var(--border);"/></div>';
+      html += '<div class="mb-2">' + renderIllustrationHtml(q.gambar_url, 'Soal', 300) + '</div>';
     }
 
     if (q.jenis === 'pg' || q.jenis === 'bs') {
@@ -847,7 +1128,7 @@
         html += '<div class="option-card ' + (isSel ? 'selected' : '') + '" onclick="selectExamOption(\'' + esc(q.id) + '\',\'' + esc(opt.key) + '\')">' +
           '<strong>' + esc(opt.label) + '.</strong>' +
           '<div style="flex:1;">' + renderMathText(opt.teks, false) +
-            (opt.gambar_url ? '<div class="mt-1"><img src="' + esc(opt.gambar_url) + '" style="max-height:150px;border-radius:8px;"/></div>' : '') +
+            (opt.gambar_url ? '<div class="mt-1">' + renderIllustrationHtml(opt.gambar_url, opt.label, 150) + '</div>' : '') +
           '</div>' +
         '</div>';
       });
@@ -904,6 +1185,10 @@
   function persistAnswerToServer(soalId, val) {
     var st = APP.examState;
     if (!st) return;
+    try {
+      localStorage.setItem('ms_exam_backup_' + st.percobaan.id, JSON.stringify(st.answers));
+    } catch (e) {}
+
     st.saveKey = 's_autosave_saving';
     var badge = document.getElementById('examSaveBadge');
     if (badge) badge.textContent = t('s_autosave_saving');
@@ -912,7 +1197,7 @@
       percobaanId: st.percobaan.id,
       soalId: soalId,
       jawaban: val
-    }, { silent: true }).then(function (r) {
+    }, { silent: true, suppressErrorToast: true }).then(function (r) {
       if (!APP.examState) return;
       APP.examState.saveKey = 's_autosave_saved';
       if (r.remainingSeconds !== null && r.remainingSeconds !== undefined) {
@@ -920,6 +1205,11 @@
       }
       var b = document.getElementById('examSaveBadge');
       if (b) b.textContent = t('s_autosave_saved');
+    }).catch(function () {
+      if (!APP.examState) return;
+      APP.examState.saveKey = 's_autosave_local';
+      var b = document.getElementById('examSaveBadge');
+      if (b) b.textContent = t('s_autosave_local');
     });
   }
 
@@ -939,10 +1229,15 @@
     var st = APP.examState;
     if (!st) return;
     clearExamTimer();
+    stopSpeech();
     var percobaanId = st.percobaan.id;
+    APP.examFocus = false;
+    applyPreferences();
     gasCall('siswa.submitUjian', { percobaanId: percobaanId }, { loadingText: t('loading_exam_submit') })
       .then(function () {
+        try { localStorage.removeItem('ms_exam_backup_' + percobaanId); } catch (e) {}
         APP.examState = null;
+        launchCelebration();
         showToast(t('s_toast_exam_submitted'), 'success');
         openSiswaAttemptResult(percobaanId);
       });
@@ -957,7 +1252,7 @@
         '<div class="grid grid-3 mt-1">' +
           '<div class="card-soft"><strong>' + esc(t('s_status_label')) + '</strong><div>' + esc(p.status === 'menunggu_koreksi' ? t('s_status_waiting_teacher') : t('s_status_finished')) + '</div></div>' +
           '<div class="card-soft"><strong>' + esc(t('s_pg_auto_score')) + '</strong><div>' + p.skor_otomatis + '</div></div>' +
-          '<div class="card-soft"><strong>' + esc(t('s_final_score')) + '</strong><div style="font-size:1.4rem;font-weight:800;color:var(--primary-ink);">' + p.nilai_akhir + '</div></div>' +
+          '<div class="card-soft"><strong>' + esc(t('s_final_score')) + '</strong><div style="font-size:1.4em;font-weight:800;color:var(--primary-ink);">' + p.nilai_akhir + '</div></div>' +
         '</div>' +
       '</div>';
 
@@ -966,6 +1261,7 @@
         html += '<div class="card mb-1">' +
           '<div class="flex justify-between items-center mb-1"><strong>' + esc(t('s_q_num_type', { num: idx + 1, jenis: jenisLabel(s.jenis) })) + '</strong><span class="pill">' + esc(t('s_score_ratio', { skor: it.skor, bobot: s.bobot })) + '</span></div>' +
           '<p>' + renderMathText(s.teks, false) + '</p>' +
+          (s.gambar_url ? '<div class="mb-1">' + renderIllustrationHtml(s.gambar_url, 'Soal', 200) + '</div>' : '') +
           '<div class="card-soft small"><strong>' + esc(t('s_your_answer')) + ':</strong> ' + renderMathText(it.jawaban_siswa || t('s_empty_ans'), false) + '</div>';
         if (res.showPembahasan) {
           html += '<div class="pembahasan-box small mt-1">' +
@@ -991,12 +1287,30 @@
       APP.user = d.user;
       updateSiswaHeader();
 
-      var html = '<div class="grid grid-2 mb-2">' +
+      var schoolName = (APP.schoolMeta && APP.schoolMeta.nama_sekolah) || 'MathSmart SD';
+      var schoolYear = (APP.schoolMeta && APP.schoolMeta.tahun_ajaran) || '';
+      var kelasStr = (APP.kelasList || []).map(kelasLabel).join(', ') || t('siswa_kelas_default');
+
+      var html = '<div class="print-only-block card mb-2">' +
+        '<div class="text-center" style="border-bottom:2px solid #0f172a;padding-bottom:10px;margin-bottom:10px;">' +
+          '<h2 style="margin:0;">' + esc(schoolName) + '</h2>' +
+          '<div style="font-weight:700;">' + esc(t('parent_rep_title')) + '</div>' +
+          '<div class="small">' + esc(t('print_school_year', { ta: schoolYear || '-', date: new Date().toISOString().slice(0, 10) })) + '</div>' +
+        '</div>' +
+        '<p style="margin:4px 0;"><strong>' + esc(t('profile_name')) + ':</strong> ' + esc(d.user.nama) + ' (' + esc(kelasStr) + ')</p>' +
+        '<p class="small muted" style="margin:4px 0;">' + esc(t('parent_rep_note')) + '</p>' +
+      '</div>';
+
+      html += '<div class="flex justify-end mb-2 no-print">' +
+        '<button class="btn btn-outline btn-sm" onclick="window.print()">' + esc(t('btn_print_parent')) + '</button>' +
+      '</div>';
+
+      html += '<div class="grid grid-2 mb-2">' +
         '<div class="card">' +
           '<h3>' + esc(t('s_ach_summary')) + '</h3>' +
           '<div class="flex items-center gap-2 mt-1">' +
             '<svg width="64" height="64"><use href="#ms-mascot"></use></svg>' +
-            '<div><div style="font-size:1.5rem;font-weight:800;">' + esc(t('s_pts_word', { poin: d.user.poin })) + '</div><div>' + esc(t('s_lv_badges', { level: d.user.level, count: d.earnedBadges.length })) + '</div></div>' +
+            '<div><div style="font-size:1.5em;font-weight:800;">' + esc(t('s_pts_word', { poin: d.user.poin })) + '</div><div>' + esc(t('s_lv_badges', { level: d.user.level, count: d.earnedBadges.length })) + '</div></div>' +
           '</div>' +
           '<canvas id="siswaNilaiChart" height="160" class="mt-2"></canvas>' +
         '</div>' +
@@ -1007,7 +1321,7 @@
             return '<div class="card-soft text-center" style="opacity:' + (b.diperoleh ? 1 : 0.48) + ';">' +
               '<svg width="46" height="46"><use href="#badge-' + esc(b.ikon) + '"></use></svg>' +
               '<div class="small" style="font-weight:800;">' + esc(badgeTitle(b)) + '</div>' +
-              '<div style="font-size:0.75rem;" class="muted">' + esc(badgeDesc(b)) + '</div>' +
+              '<div style="font-size:0.75em;" class="muted">' + esc(badgeDesc(b)) + '</div>' +
             '</div>';
           }).join('') +
           '</div>' +
@@ -1018,21 +1332,23 @@
       if (!d.ujianAttempts.length) {
         html += '<p class="muted">' + esc(t('s_no_history')) + '</p>';
       } else {
-        html += '<div class="ms-table-wrap"><table class="ms-table"><thead><tr><th>' + esc(t('th_title')) + '</th><th>' + esc(t('th_category')) + '</th><th>' + esc(t('th_pg_score')) + '</th><th>' + esc(t('th_manual')) + '</th><th>' + esc(t('th_final_score')) + '</th><th>' + esc(t('th_status')) + '</th><th>' + esc(t('th_action')) + '</th></tr></thead><tbody>';
+        html += '<div class="ms-table-wrap"><table class="ms-table"><thead><tr><th>' + esc(t('th_title')) + '</th><th>' + esc(t('th_category')) + '</th><th>' + esc(t('th_pg_score')) + '</th><th>' + esc(t('th_manual')) + '</th><th>' + esc(t('th_final_score')) + '</th><th>' + esc(t('th_status')) + '</th><th class="no-print">' + esc(t('th_action')) + '</th></tr></thead><tbody>';
         d.ujianAttempts.forEach(function (a) {
           var stTxt = a.status === 'menunggu_koreksi' ? t('st_corr_waiting') : t('st_corr_done');
-          html += '<tr><td>' + esc(a.judul) + '</td><td>' + esc(kategoriLabel(a.kategori)) + '</td><td>' + a.skor_otomatis + '</td><td>' + a.skor_manual + '</td><td><strong>' + a.nilai_akhir + '</strong></td><td>' + esc(stTxt) + '</td><td><button class="btn btn-sm btn-outline" onclick="openSiswaAttemptResult(\'' + esc(a.percobaan_id) + '\')">' + esc(t('btn_view')) + '</button></td></tr>';
+          html += '<tr><td>' + esc(a.judul) + '</td><td>' + esc(kategoriLabel(a.kategori)) + '</td><td>' + a.skor_otomatis + '</td><td>' + a.skor_manual + '</td><td><strong>' + a.nilai_akhir + '</strong></td><td>' + esc(stTxt) + '</td><td class="no-print"><button class="btn btn-sm btn-outline" onclick="openSiswaAttemptResult(\'' + esc(a.percobaan_id) + '\')">' + esc(t('btn_view')) + '</button></td></tr>';
         });
         html += '</tbody></table></div>';
       }
       html += '</div>';
 
+      html += '<div class="print-only-block card mt-2 text-center"><p><strong>' + esc(t('parent_rep_cheer')) + '</strong></p></div>';
+
       if (lb && lb.aktif) {
-        html += '<div class="card"><h3>' + esc(t('s_lb_title')) + '</h3>' +
+        html += '<div class="card no-print"><h3>' + esc(t('s_lb_title')) + '</h3>' +
           '<p class="muted small">' + esc(t('s_lb_desc')) + '</p>' +
           '<div class="ms-table-wrap"><table class="ms-table"><thead><tr><th>' + esc(t('th_rank')) + '</th><th>' + esc(t('th_name')) + '</th><th>' + esc(t('th_class')) + '</th><th>' + esc(t('th_level')) + '</th><th>' + esc(t('th_points')) + '</th><th>' + esc(t('th_badges')) + '</th></tr></thead><tbody>' +
           lb.entries.map(function (e) {
-            return '<tr class="' + (e.is_me ? 'lb-me-row' : '') + '"><td>#' + e.peringkat + '</td><td>' + esc(e.nama) + (e.is_me ? esc(t('s_you_tag')) : '') + '</td><td>' + esc(e.kelas) + '</td><td>Lv ' + e.level + '</td><td>' + e.poin + '</td><td>' + e.jumlah_lencana + '</td></tr>';
+            return '<tr class="' + (e.is_me ? 'lb-me-row' : '') + '"><td>#' + e.peringkat + '</td><td>' + esc(e.nama) + (e.is_me ? esc(t('s_you_tag')) : '') + '</td><td>' + esc(kelasLabel(e.kelas)) + '</td><td>Lv ' + e.level + '</td><td>' + e.poin + '</td><td>' + e.jumlah_lencana + '</td></tr>';
           }).join('') +
           '</tbody></table></div></div>';
       }
@@ -1068,9 +1384,10 @@
       var html = '<h2 class="mb-2">' + esc(t('nav_s_pengumuman')) + '</h2>';
       if (!rows.length) html += '<div class="card"><p class="muted">' + esc(t('s_no_ann')) + '</p></div>';
       rows.forEach(function (a) {
+        var disp = annDisplay(a);
         html += '<div class="card mb-1">' +
-          '<div class="flex justify-between items-center mb-1"><strong>' + (a.penting ? '⭐ ' : '📢 ') + esc(a.judul) + '</strong><span class="small muted">' + esc(a.tgl_publikasi) + '</span></div>' +
-          '<p style="margin:0;">' + esc(a.isi) + '</p>' +
+          '<div class="flex justify-between items-center mb-1"><strong>' + (a.penting ? '⭐ ' : '📢 ') + esc(disp.judul) + '</strong><span class="small muted">' + esc(a.tgl_publikasi) + '</span></div>' +
+          '<p style="margin:0;">' + esc(disp.isi) + '</p>' +
         '</div>';
       });
       document.getElementById('siswaMain').innerHTML = html;
@@ -1150,7 +1467,8 @@
   }
 
   function loadStaffDashboard() {
-    gasCall('guru.getDashboard', {}).then(function (d) {
+    document.getElementById('staffMain').innerHTML = renderSkeletonHtml(3);
+    gasCall('guru.getDashboard', {}, { silent: true }).then(function (d) {
       var s = d.summary;
       var perms = APP.permissions || {};
       var scopeText = APP.user.role === 'admin'
@@ -1166,21 +1484,22 @@
       '</div></div>';
 
       html += '<div class="grid grid-3 mb-2">' +
-        '<div class="card"><div class="muted small">' + esc(t('st_stat_students')) + '</div><div style="font-size:1.8rem;font-weight:800;">' + s.totalSiswa + '</div></div>' +
-        '<div class="card"><div class="muted small">' + esc(t('st_stat_mat_task')) + '</div><div style="font-size:1.8rem;font-weight:800;">' + s.totalMateri + ' / ' + s.totalTugas + '</div><div class="small muted">' + esc(t('st_stat_wait_grade', { n: s.tugasMenungguNilai })) + '</div></div>' +
-        '<div class="card"><div class="muted small">' + esc(t('st_stat_exam_corr')) + '</div><div style="font-size:1.8rem;font-weight:800;">' + s.totalUjian + ' / <span style="color:var(--accent);">' + s.ujianMenungguKoreksi + '</span></div></div>' +
+        '<div class="card"><div class="muted small">' + esc(t('st_stat_students')) + '</div><div style="font-size:1.8em;font-weight:800;">' + s.totalSiswa + '</div></div>' +
+        '<div class="card"><div class="muted small">' + esc(t('st_stat_mat_task')) + '</div><div style="font-size:1.8em;font-weight:800;">' + s.totalMateri + ' / ' + s.totalTugas + '</div><div class="small muted">' + esc(t('st_stat_wait_grade', { n: s.tugasMenungguNilai })) + '</div></div>' +
+        '<div class="card"><div class="muted small">' + esc(t('st_stat_exam_corr')) + '</div><div style="font-size:1.8em;font-weight:800;">' + s.totalUjian + ' / <span style="color:var(--accent);">' + s.ujianMenungguKoreksi + '</span></div></div>' +
       '</div>';
 
       html += '<div class="card"><h3>' + esc(t('s_latest_ann')) + '</h3>';
       d.announcements.forEach(function (a) {
-        html += '<div class="card-soft mb-1"><strong>' + esc(a.judul) + '</strong> <span class="small muted">(' + esc(a.tgl_publikasi) + ')</span><div class="small">' + esc(a.isi) + '</div></div>';
+        var disp = annDisplay(a);
+        html += '<div class="card-soft mb-1"><strong>' + esc(disp.judul) + '</strong> <span class="small muted">(' + esc(a.tgl_publikasi) + ')</span><div class="small">' + esc(disp.isi) + '</div></div>';
       });
       html += '</div>';
       document.getElementById('staffMain').innerHTML = html;
     });
   }
 
-  // --- Guru: Materi & Identitas Bab ---
+  // --- Guru: Materi, Editor Visual & Identitas Bab ---
   function loadGuruMateri(babFilter) {
     APP.activeStaffParam = babFilter || null;
     gasCall('guru.getMateri', { babNo: babFilter || null }).then(function (list) {
@@ -1216,7 +1535,7 @@
     var idObj = bab.identitas || {};
     var keys = Object.keys(idObj);
     var fieldsHtml = keys.map(function (k) {
-      return '<div class="form-group"><label class="form-label">' + esc(k) + '</label>' +
+      return '<div class="form-group"><label class="form-label">' + esc(identitasKeyLabel(k)) + '</label>' +
         '<input class="form-control bab-id-inp" data-key="' + esc(k) + '" value="' + esc(idObj[k]) + '"/></div>';
     }).join('');
     openModal('<h3>' + esc(t('st_edit_bab_id', { n: babNo })) + '</h3>' + fieldsHtml +
@@ -1238,14 +1557,16 @@
 
   function openMateriFormModal(m) {
     m = m || { bab_no: (APP.permissions.bab_ids[0] || 1), kelas_id: (APP.kelasList[0] ? APP.kelasList[0].id : '*'), urutan: 1, judul: '', deskripsi: '', isi_html: '', gambar_url: '', video_url: '', pdf_url: '', status: 'terbit' };
+    APP._matSrcMode = false;
     var allowedBabs = APP.user.role === 'admin' ? [1, 2, 3, 4, 5] : (APP.permissions.bab_ids || []);
     var kelasOpts = (APP.user.role === 'admin' ? '<option value="*">' + esc(t('all_classes')) + '</option>' : '') +
       APP.kelasList.map(function (k) {
-        return '<option value="' + esc(k.id) + '" ' + (m.kelas_id === k.id ? 'selected' : '') + '>' + esc(k.nama_kelas) + '</option>';
+        return '<option value="' + esc(k.id) + '" ' + (m.kelas_id === k.id ? 'selected' : '') + '>' + esc(kelasLabel(k)) + '</option>';
       }).join('');
 
     openModal(
-      '<h3>' + esc(m.id ? t('st_edit_materi') : t('st_new_materi')) + '</h3>' +
+      '<div class="flex justify-between items-center mb-1"><h3>' + esc(m.id ? t('st_edit_materi') : t('st_new_materi')) + '</h3>' +
+      '<button type="button" class="btn btn-sm btn-outline" onclick="previewMateriModal()">' + esc(t('btn_preview')) + '</button></div>' +
       '<div class="grid grid-3">' +
         '<div class="form-group"><label class="form-label">' + esc(t('th_bab')) + '</label><select id="matBab" class="form-control">' +
           allowedBabs.map(function (b) { return '<option value="' + b + '" ' + (Number(m.bab_no) === b ? 'selected' : '') + '>' + esc(t('bab_n', { n: b })) + '</option>'; }).join('') +
@@ -1256,11 +1577,24 @@
       '<div class="form-group"><label class="form-label">' + esc(t('lbl_materi_title')) + '</label><input id="matJudul" class="form-control" value="' + esc(m.judul) + '"/></div>' +
       '<div class="form-group"><label class="form-label">' + esc(t('lbl_short_desc')) + '</label><input id="matDesc" class="form-control" value="' + esc(m.deskripsi) + '"/></div>' +
       '<div class="form-group"><label class="form-label">' + esc(t('lbl_materi_html')) + '</label>' +
-        '<div class="flex gap-1 mb-1"><button type="button" class="btn btn-sm btn-outline" onclick="insertMatSnippet(\'<table class=\\\"ms-table\\\"><thead><tr><th>Kolom 1</th><th>Kolom 2</th></tr></thead><tbody><tr><td>Data</td><td>Nilai</td></tr></tbody></table>\')">' + esc(t('btn_add_table')) + '</button>' +
-        '<button type="button" class="btn btn-sm btn-outline" onclick="insertMatSnippet(\'[[TURUS5]]\')">' + esc(t('btn_add_tally')) + '</button></div>' +
-        '<textarea id="matHtml" class="form-control" rows="6">' + esc(m.isi_html) + '</textarea></div>' +
+        '<div class="wysiwyg-wrap">' +
+          '<div class="wysiwyg-toolbar">' +
+            '<button type="button" class="btn btn-sm btn-outline" onclick="execMatCmd(\'bold\')"><strong>B</strong> ' + esc(t('btn_bold')) + '</button>' +
+            '<button type="button" class="btn btn-sm btn-outline" onclick="execMatCmd(\'italic\')"><em>I</em> ' + esc(t('btn_italic')) + '</button>' +
+            '<button type="button" class="btn btn-sm btn-outline" onclick="execMatCmd(\'insertUnorderedList\')">' + esc(t('btn_list')) + '</button>' +
+            '<button type="button" class="btn btn-sm btn-outline" onclick="insertMatRich(\'<div class=\\\"ms-table-wrap\\\"><table class=\\\"ms-table\\\"><thead><tr><th>A</th><th>B</th></tr></thead><tbody><tr><td>1</td><td>2</td></tr></tbody></table></div><p></p>\')">' + esc(t('btn_add_table')) + '</button>' +
+            '<button type="button" class="btn btn-sm btn-outline" onclick="insertMatRich(\'<div class=\\\"susun-pendek\\\"><div class=\\\"sp-row\\\">23</div><div class=\\\"sp-row\\\">+ 16</div><div class=\\\"sp-line\\\"></div><div class=\\\"sp-row sp-res\\\">39</div></div><p></p>\')">' + esc(t('btn_add_susun')) + '</button>' +
+            '<button type="button" class="btn btn-sm btn-outline" onclick="insertMatRich(\'[[TURUS5]] \')">' + esc(t('btn_add_tally')) + '</button>' +
+            '<button type="button" class="btn btn-sm btn-outline" onclick="toggleMatSourceMode()">' + esc(t('btn_toggle_src')) + '</button>' +
+          '</div>' +
+          '<div id="matVisualEditor" class="wysiwyg-area" contenteditable="true">' + (m.isi_html || '<p></p>') + '</div>' +
+          '<textarea id="matHtml" class="form-control hidden" style="border:0;border-radius:0;" rows="7">' + esc(m.isi_html) + '</textarea>' +
+        '</div>' +
+      '</div>' +
       '<div class="grid grid-2">' +
-        '<div class="form-group"><label class="form-label">' + esc(t('lbl_img_url')) + '</label><div class="flex gap-1"><input id="matImg" class="form-control" value="' + esc(m.gambar_url) + '"/><label class="btn btn-sm btn-outline">' + esc(t('btn_upload')) + '<input type="file" accept="image/*" style="display:none;" onchange="uploadImageOrPdf(this,\'materi\',function(r){document.getElementById(\'matImg\').value=r.url;})"/></label></div></div>' +
+        '<div class="form-group"><label class="form-label">' + esc(t('lbl_img_url')) + '</label><div class="flex flex-wrap gap-1"><input id="matImg" class="form-control" style="flex:1;" value="' + esc(m.gambar_url) + '"/>' +
+          '<label class="btn btn-sm btn-outline">' + esc(t('btn_upload')) + '<input type="file" accept="image/*" style="display:none;" onchange="uploadImageOrPdf(this,\'materi\',function(r){document.getElementById(\'matImg\').value=r.url;})"/></label>' +
+          '<button type="button" class="btn btn-sm btn-outline" onclick="openSvgGalleryPicker(\'matImg\')">' + esc(t('btn_pick_svg')) + '</button></div></div>' +
         '<div class="form-group"><label class="form-label">' + esc(t('lbl_pdf_url')) + '</label><div class="flex gap-1"><input id="matPdf" class="form-control" value="' + esc(m.pdf_url) + '"/><label class="btn btn-sm btn-outline">' + esc(t('btn_upload')) + '<input type="file" accept=".pdf" style="display:none;" onchange="uploadImageOrPdf(this,\'materi\',function(r){document.getElementById(\'matPdf\').value=r.viewUrl;})"/></label></div></div>' +
       '</div>' +
       '<div class="grid grid-2">' +
@@ -1271,9 +1605,64 @@
     );
   }
 
-  function insertMatSnippet(snippet) {
+  function getMateriEditorHtml() {
+    if (APP._matSrcMode) return document.getElementById('matHtml').value;
+    return document.getElementById('matVisualEditor').innerHTML;
+  }
+
+  function execMatCmd(cmd) {
+    if (APP._matSrcMode) return;
+    document.getElementById('matVisualEditor').focus();
+    try { document.execCommand(cmd, false, null); } catch (e) {}
+  }
+
+  function insertMatRich(snippet) {
+    if (APP._matSrcMode) {
+      document.getElementById('matHtml').value += '\n' + snippet;
+    } else {
+      var ed = document.getElementById('matVisualEditor');
+      ed.focus();
+      try { document.execCommand('insertHTML', false, snippet); } catch (e) { ed.innerHTML += snippet; }
+    }
+  }
+
+  function toggleMatSourceMode() {
+    var ed = document.getElementById('matVisualEditor');
     var ta = document.getElementById('matHtml');
-    ta.value += '\n' + snippet;
+    if (APP._matSrcMode) {
+      ed.innerHTML = ta.value;
+      ta.classList.add('hidden');
+      ed.classList.remove('hidden');
+      APP._matSrcMode = false;
+    } else {
+      ta.value = ed.innerHTML;
+      ed.classList.add('hidden');
+      ta.classList.remove('hidden');
+      APP._matSrcMode = true;
+    }
+  }
+
+  function previewMateriModal() {
+    var judul = document.getElementById('matJudul').value;
+    var imgUrl = document.getElementById('matImg').value;
+    var bodyHtml = getMateriEditorHtml();
+    var winHtml = '<div class="card">' +
+      '<h3>' + esc(judul || t('lbl_materi_title')) + '</h3>' +
+      (imgUrl ? '<div class="mb-2">' + renderIllustrationHtml(imgUrl, judul, 260) + '</div>' : '') +
+      '<div class="materi-body">' + renderMathText(bodyHtml, true) + '</div>' +
+    '</div><div class="mt-2 text-right"><button class="btn" onclick="closeModal()">' + esc(t('btn_close')) + '</button></div>';
+    // Tampilkan pratinjau di tab modal baru? Lebih baik buka modal pratinjau? Tidak menimpa input sebelum simpan -> pakai toast/overlay? Simpan sementara lalu buka preview atau alert card? Kita buat inline preview box di modal saat itu juga!
+    var existingPrev = document.getElementById('matPreviewArea');
+    if (!existingPrev) {
+      var div = document.createElement('div');
+      div.id = 'matPreviewArea';
+      div.className = 'card-soft mt-2';
+      document.getElementById('modalBox').appendChild(div);
+      existingPrev = div;
+    }
+    existingPrev.innerHTML = '<strong>' + esc(t('btn_preview')) + ':</strong>' +
+      (imgUrl ? '<div class="mt-1 mb-1">' + renderIllustrationHtml(imgUrl, judul, 220) + '</div>' : '') +
+      '<div class="mt-1">' + renderMathText(bodyHtml, true) + '</div>';
   }
 
   function saveGuruMateri(id) {
@@ -1284,7 +1673,7 @@
       urutan: Number(document.getElementById('matUrutan').value),
       judul: document.getElementById('matJudul').value,
       deskripsi: document.getElementById('matDesc').value,
-      isi_html: document.getElementById('matHtml').value,
+      isi_html: getMateriEditorHtml(),
       gambar_url: document.getElementById('matImg').value,
       pdf_url: document.getElementById('matPdf').value,
       video_url: document.getElementById('matYt').value,
@@ -1333,7 +1722,7 @@
       '<div class="grid grid-2">' +
         '<div class="form-group"><label class="form-label">' + esc(t('th_class')) + '</label><select id="tgKelas" class="form-control">' +
           (APP.user.role === 'admin' ? '<option value="*">' + esc(t('all_classes')) + '</option>' : '') +
-          APP.kelasList.map(function (k) { return '<option value="' + esc(k.id) + '" ' + (tg.kelas_id === k.id ? 'selected' : '') + '>' + esc(k.nama_kelas) + '</option>'; }).join('') +
+          APP.kelasList.map(function (k) { return '<option value="' + esc(k.id) + '" ' + (tg.kelas_id === k.id ? 'selected' : '') + '>' + esc(kelasLabel(k)) + '</option>'; }).join('') +
         '</select></div>' +
         '<div class="form-group"><label class="form-label">' + esc(t('th_bab')) + '</label><select id="tgBab" class="form-control">' +
           allowedBabs.map(function (b) { return '<option value="' + b + '" ' + (Number(tg.bab_no) === b ? 'selected' : '') + '>' + esc(t('bab_n', { n: b })) + '</option>'; }).join('') +
@@ -1414,7 +1803,7 @@
     });
   }
 
-  // --- Guru: Bank Soal & Ujian ---
+  // --- Guru: Bank Soal (Cari/Filter/Paginasi + Galeri SVG) & Ujian (+ Duplikat) ---
   function loadGuruUjian(tab) {
     tab = tab || 'ujian';
     APP.activeStaffParam = tab;
@@ -1435,11 +1824,19 @@
       list.forEach(function (u) {
         var stLbl = u.status === 'aktif' ? t('opt_active') : t('opt_draft');
         html += '<tr><td><strong>' + esc(u.judul) + '</strong></td><td><span class="pill">' + esc(kategoriLabel(u.kategori)) + '</span></td><td>' + esc(t('bab_n', { n: u.bab_no })) + '</td><td>' + esc(u.kelas_id) + '</td><td>' + u.jumlah_soal + '</td><td>' + u.durasi_menit + ' m</td><td>' + esc(stLbl) + '</td>' +
-          '<td class="flex gap-1"><button class="btn btn-sm btn-outline" onclick="openUjianEditor(\'' + esc(u.id) + '\')">' + esc(t('btn_edit_pick')) + '</button>' +
+          '<td class="flex flex-wrap gap-1"><button class="btn btn-sm btn-outline" onclick="openUjianEditor(\'' + esc(u.id) + '\')">' + esc(t('btn_edit_pick')) + '</button>' +
+          '<button class="btn btn-sm btn-outline" onclick="duplicateGuruUjian(\'' + esc(u.id) + '\')">' + esc(t('btn_duplicate')) + '</button>' +
           '<button class="btn btn-sm btn-danger" onclick="deleteGuruUjian(\'' + esc(u.id) + '\')">' + esc(t('btn_delete')) + '</button></td></tr>';
       });
       html += '</tbody></table></div></div>';
       document.getElementById('guruUjianBody').innerHTML = html;
+    });
+  }
+
+  function duplicateGuruUjian(ujianId) {
+    gasCall('guru.duplicateUjian', { ujianId: ujianId }).then(function () {
+      showToast(t('toast_exam_duplicated'), 'success');
+      renderGuruUjianList();
     });
   }
 
@@ -1471,7 +1868,7 @@
           '<div class="form-group"><label class="form-label">' + esc(t('lbl_bab_scope')) + '</label><input id="ujBab" class="form-control" value="' + esc(u.bab_no) + '"/></div>' +
           '<div class="form-group"><label class="form-label">' + esc(t('th_class')) + '</label><select id="ujKelas" class="form-control">' +
             (APP.user.role === 'admin' ? '<option value="*" ' + (u.kelas_id === '*' ? 'selected' : '') + '>' + esc(t('all_classes')) + '</option>' : '') +
-            APP.kelasList.map(function (k) { return '<option value="' + esc(k.id) + '" ' + (u.kelas_id === k.id ? 'selected' : '') + '>' + esc(k.nama_kelas) + '</option>'; }).join('') +
+            APP.kelasList.map(function (k) { return '<option value="' + esc(k.id) + '" ' + (u.kelas_id === k.id ? 'selected' : '') + '>' + esc(kelasLabel(k)) + '</option>'; }).join('') +
           '</select></div>' +
         '</div>' +
         '<div class="grid grid-3">' +
@@ -1552,31 +1949,74 @@
     }, true);
   }
 
-  function renderGuruBankSoal(babFilter) {
-    gasCall('guru.getSoalBank', { babNo: babFilter || null }).then(function (list) {
-      var allowedBabs = APP.user.role === 'admin' ? [1, 2, 3, 4, 5] : (APP.permissions.bab_ids || []);
-      var html = '<div class="flex justify-between items-center flex-wrap gap-1 mb-2">' +
-        '<div class="flex gap-1"><button class="btn btn-sm ' + (!babFilter ? '' : 'btn-outline') + '" onclick="renderGuruBankSoal()">' + esc(t('all_babs')) + '</button>' +
-        allowedBabs.map(function (b) { return '<button class="btn btn-sm ' + (Number(babFilter) === b ? '' : 'btn-outline') + '" onclick="renderGuruBankSoal(' + b + ')">' + esc(t('bab_n', { n: b })) + '</button>'; }).join('') +
-        '</div><button class="btn btn-sm" onclick="openSoalModal()">' + esc(t('btn_add_q')) + '</button></div>';
-
-      html += '<div class="card"><div class="ms-table-wrap"><table class="ms-table"><thead><tr><th>' + esc(t('th_bab_no')) + '</th><th>' + esc(t('th_type')) + '</th><th>' + esc(t('th_q_text')) + '</th><th>' + esc(t('th_key')) + '</th><th>' + esc(t('th_weight')) + '</th><th>' + esc(t('th_image')) + '</th><th>' + esc(t('th_action')) + '</th></tr></thead><tbody>';
-      list.forEach(function (s) {
-        html += '<tr><td>' + esc(t('bab_n', { n: s.bab_no })) + ' #' + s.urutan + '</td><td>' + esc(jenisLabel(s.jenis)) + '</td><td>' + esc(s.teks.slice(0, 90)) + '</td><td>' + esc(s.kunci.slice(0, 35)) + '</td><td>' + s.bobot + '</td>' +
-          '<td>' + (s.gambar_url ? '<span class="pill pill-success">' + esc(t('badge_has_img')) + '</span>' : '<span class="pill pill-muted">' + esc(t('badge_no_img')) + '</span>') + '</td>' +
-          '<td class="flex gap-1"><button class="btn btn-sm btn-outline" onclick=\'openSoalModal(' + JSON.stringify(s).replace(/'/g, '&#39;') + ')\'>' + esc(t('btn_edit_img')) + '</button>' +
-          '<button class="btn btn-sm btn-danger" onclick="deleteGuruSoal(\'' + esc(s.id) + '\')">' + esc(t('btn_delete')) + '</button></td></tr>';
-      });
-      html += '</tbody></table></div></div>';
-      document.getElementById('guruUjianBody').innerHTML = html;
+  function renderGuruBankSoal() {
+    gasCall('guru.getSoalBank', {}).then(function (list) {
+      APP._fullBankSoal = list;
+      drawBankSoalTable();
     });
+  }
+
+  function drawBankSoalTable() {
+    var all = APP._fullBankSoal || [];
+    var f = APP.bankFilter;
+    var filtered = all.filter(function (s) {
+      if (f.bab && Number(s.bab_no) !== Number(f.bab)) return false;
+      if (f.jenis && s.jenis !== f.jenis) return false;
+      if (f.q) {
+        var needle = f.q.toLowerCase();
+        if (String(s.teks).toLowerCase().indexOf(needle) < 0 && String(s.kunci).toLowerCase().indexOf(needle) < 0) return false;
+      }
+      return true;
+    });
+
+    var perPage = 15;
+    var totalPages = Math.max(1, Math.ceil(filtered.length / perPage));
+    if (f.page > totalPages) f.page = totalPages;
+    var pageItems = filtered.slice((f.page - 1) * perPage, f.page * perPage);
+    var allowedBabs = APP.user.role === 'admin' ? [1, 2, 3, 4, 5] : (APP.permissions.bab_ids || []);
+
+    var html = '<div class="card mb-2"><div class="flex flex-wrap gap-1 items-center justify-between">' +
+      '<div class="flex flex-wrap gap-1 items-center" style="flex:1;">' +
+        '<input class="form-control" style="max-width:240px;" placeholder="' + esc(t('search_q_ph')) + '" value="' + esc(f.q) + '" oninput="APP.bankFilter.q=this.value;APP.bankFilter.page=1;drawBankSoalTable()"/>' +
+        '<select class="form-control" style="width:auto;" onchange="APP.bankFilter.bab=this.value;APP.bankFilter.page=1;drawBankSoalTable()">' +
+          '<option value="">' + esc(t('all_babs')) + '</option>' +
+          allowedBabs.map(function (b) { return '<option value="' + b + '" ' + (Number(f.bab) === b ? 'selected' : '') + '>' + esc(t('bab_n', { n: b })) + '</option>'; }).join('') +
+        '</select>' +
+        '<select class="form-control" style="width:auto;" onchange="APP.bankFilter.jenis=this.value;APP.bankFilter.page=1;drawBankSoalTable()">' +
+          '<option value="">' + esc(t('all_types')) + '</option>' +
+          '<option value="pg" ' + (f.jenis === 'pg' ? 'selected' : '') + '>' + esc(t('qtype_pg')) + '</option>' +
+          '<option value="isian_singkat" ' + (f.jenis === 'isian_singkat' ? 'selected' : '') + '>' + esc(t('qtype_isian')) + '</option>' +
+          '<option value="essay" ' + (f.jenis === 'essay' ? 'selected' : '') + '>' + esc(t('qtype_essay')) + '</option>' +
+        '</select>' +
+      '</div>' +
+      '<button class="btn btn-sm" onclick="openSoalModal()">' + esc(t('btn_add_q')) + '</button>' +
+    '</div></div>';
+
+    html += '<div class="card"><div class="ms-table-wrap"><table class="ms-table"><thead><tr><th>' + esc(t('th_bab_no')) + '</th><th>' + esc(t('th_type')) + '</th><th>' + esc(t('th_q_text')) + '</th><th>' + esc(t('th_key')) + '</th><th>' + esc(t('th_weight')) + '</th><th>' + esc(t('th_image')) + '</th><th>' + esc(t('th_action')) + '</th></tr></thead><tbody>';
+    pageItems.forEach(function (s) {
+      html += '<tr><td>' + esc(t('bab_n', { n: s.bab_no })) + ' #' + s.urutan + '</td><td>' + esc(jenisLabel(s.jenis)) + '</td><td>' + esc(s.teks.slice(0, 90)) + '</td><td>' + esc(s.kunci.slice(0, 35)) + '</td><td>' + s.bobot + '</td>' +
+        '<td>' + (s.gambar_url ? '<span class="pill pill-success">' + esc(t('badge_has_img')) + '</span>' : '<span class="pill pill-muted">' + esc(t('badge_no_img')) + '</span>') + '</td>' +
+        '<td class="flex gap-1"><button class="btn btn-sm btn-outline" onclick=\'openSoalModal(' + JSON.stringify(s).replace(/'/g, '&#39;') + ')\'>' + esc(t('btn_edit_img')) + '</button>' +
+        '<button class="btn btn-sm btn-danger" onclick="deleteGuruSoal(\'' + esc(s.id) + '\')">' + esc(t('btn_delete')) + '</button></td></tr>';
+    });
+    html += '</tbody></table></div>' +
+      '<div class="flex justify-between items-center mt-2 small muted">' +
+        '<span>' + esc(t('page_info', { page: f.page, total: totalPages, count: filtered.length })) + '</span>' +
+        '<div class="flex gap-1">' +
+          '<button class="btn btn-sm btn-outline" ' + (f.page <= 1 ? 'disabled' : '') + ' onclick="APP.bankFilter.page--;drawBankSoalTable()">←</button>' +
+          '<button class="btn btn-sm btn-outline" ' + (f.page >= totalPages ? 'disabled' : '') + ' onclick="APP.bankFilter.page++;drawBankSoalTable()">→</button>' +
+        '</div>' +
+      '</div></div>';
+
+    document.getElementById('guruUjianBody').innerHTML = html;
   }
 
   function openSoalModal(s) {
     s = s || { bab_no: (APP.permissions.bab_ids[0] || 1), jenis: 'pg', urutan: 1, teks: '', gambar_url: '', opsi_a: '', gambar_a: '', opsi_b: '', gambar_b: '', opsi_c: '', gambar_c: '', opsi_d: '', gambar_d: '', kunci: '', bobot: 2, pembahasan: '' };
     var allowedBabs = APP.user.role === 'admin' ? [1, 2, 3, 4, 5] : (APP.permissions.bab_ids || []);
     openModal(
-      '<h3>' + esc(s.id ? t('st_edit_q') : t('st_new_q')) + '</h3>' +
+      '<div class="flex justify-between items-center mb-1"><h3>' + esc(s.id ? t('st_edit_q') : t('st_new_q')) + '</h3>' +
+      '<button type="button" class="btn btn-sm btn-outline" onclick="previewSoalModal()">' + esc(t('btn_preview')) + '</button></div>' +
       '<div class="grid grid-4">' +
         '<div class="form-group"><label class="form-label">' + esc(t('th_bab')) + '</label><select id="soBab" class="form-control">' + allowedBabs.map(function (b) { return '<option value="' + b + '" ' + (Number(s.bab_no) === b ? 'selected' : '') + '>' + esc(t('bab_n', { n: b })) + '</option>'; }).join('') + '</select></div>' +
         '<div class="form-group"><label class="form-label">' + esc(t('th_type')) + '</label><select id="soJenis" class="form-control"><option value="pg" ' + (s.jenis === 'pg' ? 'selected' : '') + '>' + esc(t('qtype_pg')) + '</option><option value="bs" ' + (s.jenis === 'bs' ? 'selected' : '') + '>' + esc(t('qtype_bs')) + '</option><option value="isian_singkat" ' + (s.jenis === 'isian_singkat' ? 'selected' : '') + '>' + esc(t('qtype_isian')) + '</option><option value="essay" ' + (s.jenis === 'essay' ? 'selected' : '') + '>' + esc(t('qtype_essay')) + '</option></select></div>' +
@@ -1584,7 +2024,9 @@
         '<div class="form-group"><label class="form-label">' + esc(t('th_weight')) + '</label><input id="soBobot" type="number" class="form-control" value="' + esc(s.bobot) + '"/></div>' +
       '</div>' +
       '<div class="form-group"><label class="form-label">' + esc(t('th_q_text')) + '</label><textarea id="soTeks" class="form-control">' + esc(s.teks) + '</textarea></div>' +
-      '<div class="form-group"><label class="form-label">' + esc(t('lbl_q_img')) + '</label><div class="flex gap-1"><input id="soImg" class="form-control" value="' + esc(s.gambar_url) + '"/><label class="btn btn-sm btn-outline">' + esc(t('btn_upload')) + '<input type="file" accept="image/*" style="display:none;" onchange="uploadImageOrPdf(this,\'soal\',function(r){document.getElementById(\'soImg\').value=r.url;})"/></label></div></div>' +
+      '<div class="form-group"><label class="form-label">' + esc(t('lbl_q_img')) + '</label><div class="flex flex-wrap gap-1"><input id="soImg" class="form-control" style="flex:1;" value="' + esc(s.gambar_url) + '"/>' +
+        '<label class="btn btn-sm btn-outline">' + esc(t('btn_upload')) + '<input type="file" accept="image/*" style="display:none;" onchange="uploadImageOrPdf(this,\'soal\',function(r){document.getElementById(\'soImg\').value=r.url;})"/></label>' +
+        '<button type="button" class="btn btn-sm btn-outline" onclick="openSvgGalleryPicker(\'soImg\')">' + esc(t('btn_pick_svg')) + '</button></div></div>' +
       '<div class="grid grid-2">' +
         ['a', 'b', 'c', 'd'].map(function (o) {
           return '<div class="form-group"><label class="form-label">' + esc(t('lbl_opt_img', { opt: o.toUpperCase() })) + '</label>' +
@@ -1596,6 +2038,21 @@
       '<div class="form-group"><label class="form-label">' + esc(t('lbl_explanation')) + '</label><textarea id="soBahasan" class="form-control" rows="2">' + esc(s.pembahasan) + '</textarea></div>' +
       '<div class="flex justify-between"><button class="btn btn-outline" onclick="closeModal()">' + esc(t('btn_cancel')) + '</button><button class="btn" onclick="saveGuruSoal(\'' + esc(s.id || '') + '\')">' + esc(t('btn_save_q')) + '</button></div>'
     );
+  }
+
+  function previewSoalModal() {
+    var teks = document.getElementById('soTeks').value;
+    var img = document.getElementById('soImg').value;
+    var box = document.getElementById('soalPreviewArea');
+    if (!box) {
+      box = document.createElement('div');
+      box.id = 'soalPreviewArea';
+      box.className = 'card-soft mt-2';
+      document.getElementById('modalBox').appendChild(box);
+    }
+    box.innerHTML = '<strong>' + esc(t('btn_preview')) + ':</strong>' +
+      '<div class="mt-1">' + renderMathText(teks, false) + '</div>' +
+      (img ? '<div class="mt-1">' + renderIllustrationHtml(img, 'Preview', 200) + '</div>' : '');
   }
 
   function saveGuruSoal(id) {
@@ -1719,7 +2176,7 @@
     });
   }
 
-  // --- Guru: Rekap Nilai, Pemantauan, Ekspor CSV & Cetak PDF ---
+  // --- Guru: Rekap Nilai, Kop Cetak Resmi & Pemantauan ---
   function loadGuruRekap(kelasFilter) {
     APP.activeStaffParam = kelasFilter || '';
     Promise.all([
@@ -1729,12 +2186,21 @@
       var rekap = res[0];
       var pantau = res[1];
       APP._lastRekap = rekap.rows;
+      var meta = rekap.schoolMeta || APP.schoolMeta || {};
 
-      var html = '<div class="flex justify-between items-center flex-wrap gap-1 mb-2 no-print">' +
+      var html = '<div class="print-only-block card mb-2">' +
+        '<div class="text-center" style="border-bottom:2.5px solid #0f172a;padding-bottom:10px;margin-bottom:8px;">' +
+          '<h2 style="margin:0;">' + esc(meta.nama_sekolah || 'SD Negeri') + '</h2>' +
+          '<div style="font-weight:800;font-size:1.05em;">' + esc(t('print_report_heading')) + '</div>' +
+          '<div class="small">' + esc(t('print_school_year', { ta: meta.tahun_ajaran || '-', date: new Date().toISOString().slice(0, 10) })) + '</div>' +
+        '</div>' +
+      '</div>';
+
+      html += '<div class="flex justify-between items-center flex-wrap gap-1 mb-2 no-print">' +
         '<div class="flex items-center gap-1"><label class="small"><strong>' + esc(t('lbl_filter_class')) + '</strong></label>' +
         '<select class="form-control" style="width:auto;" onchange="loadGuruRekap(this.value)">' +
           '<option value="">' + esc(t('all_classes_scope')) + '</option>' +
-          rekap.kelasList.map(function (k) { return '<option value="' + esc(k.id) + '" ' + (kelasFilter === k.id ? 'selected' : '') + '>' + esc(k.nama_kelas) + '</option>'; }).join('') +
+          rekap.kelasList.map(function (k) { return '<option value="' + esc(k.id) + '" ' + (kelasFilter === k.id ? 'selected' : '') + '>' + esc(kelasLabel(k)) + '</option>'; }).join('') +
         '</select></div>' +
         '<div class="flex gap-1">' +
           '<button class="btn btn-sm btn-outline" onclick="exportRekapCsv()">' + esc(t('btn_export_csv')) + '</button>' +
@@ -1746,22 +2212,27 @@
         '<div class="ms-table-wrap"><table class="ms-table"><thead><tr><th>' + esc(t('th_name')) + '</th><th>' + esc(t('th_class')) + '</th><th>' + esc(t('th_materi')) + '</th><th>' + esc(t('th_tugas')) + '</th><th>' + esc(t('th_latihan')) + '</th><th>B1</th><th>B2</th><th>B3</th><th>B4</th><th>B5</th><th>UTS</th><th>UAS</th><th>' + esc(t('th_avg')) + '</th></tr></thead><tbody>';
       var fVal = function (v) { return v === null || v === undefined ? '-' : v; };
       rekap.rows.forEach(function (r) {
-        html += '<tr><td><strong>' + esc(r.nama) + '</strong></td><td>' + esc(r.nama_kelas) + '</td><td>' + r.materi_selesai + '/' + r.total_materi + '</td>' +
+        html += '<tr><td><strong>' + esc(r.nama) + '</strong></td><td>' + esc(kelasLabel(r.nama_kelas)) + '</td><td>' + r.materi_selesai + '/' + r.total_materi + '</td>' +
           '<td>' + fVal(r.avg_tugas) + '</td><td>' + fVal(r.avg_latihan) + '</td>' +
           '<td>' + fVal(r.eval_bab1) + '</td><td>' + fVal(r.eval_bab2) + '</td><td>' + fVal(r.eval_bab3) + '</td><td>' + fVal(r.eval_bab4) + '</td><td>' + fVal(r.eval_bab5) + '</td>' +
           '<td>' + fVal(r.uts) + '</td><td>' + fVal(r.uas) + '</td><td><strong>' + fVal(r.rata_rata) + '</strong></td></tr>';
       });
       html += '</tbody></table></div></div>';
 
-      html += '<div class="card mb-2"><h3>' + esc(t('st_monitor_title')) + '</h3><canvas id="staffRekapChart" height="110" class="mb-2"></canvas>' +
+      html += '<div class="card mb-2 no-print"><h3>' + esc(t('st_monitor_title')) + '</h3><canvas id="staffRekapChart" height="110" class="mb-2"></canvas>' +
         '<div class="ms-table-wrap"><table class="ms-table"><thead><tr><th>' + esc(t('th_student')) + '</th><th>' + esc(t('th_mat_prog')) + '</th><th>' + esc(t('th_recent_trend')) + '</th><th>' + esc(t('th_mon_status')) + '</th></tr></thead><tbody>';
       pantau.students.forEach(function (st) {
-        html += '<tr><td><strong>' + esc(st.nama) + '</strong><div class="small muted">' + esc(st.nama_kelas) + '</div></td>' +
+        html += '<tr><td><strong>' + esc(st.nama) + '</strong><div class="small muted">' + esc(kelasLabel(st.nama_kelas)) + '</div></td>' +
           '<td><div class="progress-track" style="width:120px;"><div class="progress-fill" style="width:' + st.progres_persen + '%;"></div></div><span class="small">' + st.progres_persen + '%</span></td>' +
           '<td class="small">' + (st.trend.length ? st.trend.map(function (tr) { return esc(tr.judul.slice(0, 12)) + ': <strong>' + tr.nilai + '</strong>'; }).join(' → ') : '-') + '</td>' +
           '<td>' + (st.perlu_perhatian ? '<span class="pill pill-danger">' + esc(t('st_need_attention')) + '</span><div class="small muted">' + esc(st.alasan_perhatian.map(tErr).join(', ')) + '</div>' : '<span class="pill pill-success">' + esc(t('st_good_status')) + '</span>') + '</td></tr>';
       });
       html += '</tbody></table></div></div>';
+
+      html += '<div class="print-only-block mt-3"><div class="flex justify-between" style="padding:10px 30px;">' +
+        '<div class="text-center"><div>' + esc(t('print_sign_principal')) + '</div><div style="height:64px;"></div><div>_______________________</div></div>' +
+        '<div class="text-center"><div>' + esc(t('print_sign_teacher')) + '</div><div style="height:64px;"></div><div><strong>' + esc(APP.user.nama) + '</strong></div></div>' +
+      '</div></div>';
 
       document.getElementById('staffMain').innerHTML = html;
 
@@ -1816,7 +2287,7 @@
       var html = '<div class="card mb-2"><div class="flex justify-between items-center flex-wrap gap-1 mb-2">' +
         '<h3>' + esc(t('st_class_members')) + '</h3>' +
         '<select class="form-control" style="width:auto;" onchange="loadGuruSiswaKelas(this.value)">' +
-        d.kelasList.map(function (k) { return '<option value="' + esc(k.id) + '" ' + (d.selectedKelasId === k.id ? 'selected' : '') + '>' + esc(k.nama_kelas) + '</option>'; }).join('') +
+        d.kelasList.map(function (k) { return '<option value="' + esc(k.id) + '" ' + (d.selectedKelasId === k.id ? 'selected' : '') + '>' + esc(kelasLabel(k)) + '</option>'; }).join('') +
         '</select></div>' +
         '<div class="ms-table-wrap"><table class="ms-table"><thead><tr><th>' + esc(t('th_name')) + '</th><th>' + esc(t('login_username')) + '</th><th>' + esc(t('profile_pts_level')) + '</th><th>' + esc(t('th_action')) + '</th></tr></thead><tbody>';
       d.anggota.forEach(function (s) {
@@ -1847,9 +2318,10 @@
     gasCall('getPublicAnnouncements', {}).then(function (rows) {
       var html = '<div class="flex justify-between items-center mb-2"><h3>' + esc(t('title_pengumuman')) + '</h3><button class="btn btn-sm" onclick="openAnnouncementModal()">' + esc(t('st_add_ann')) + '</button></div>';
       rows.forEach(function (a) {
+        var disp = annDisplay(a);
         html += '<div class="card mb-1 flex justify-between items-start gap-1">' +
-          '<div><strong>' + (a.penting ? '⭐ ' : '') + esc(a.judul) + '</strong> <span class="pill small">' + esc(a.kelas_id) + '</span>' +
-          '<div class="small muted">' + esc(a.tgl_publikasi) + '</div><p style="margin:6px 0 0;">' + esc(a.isi) + '</p></div>' +
+          '<div><strong>' + (a.penting ? '⭐ ' : '') + esc(disp.judul) + '</strong> <span class="pill small">' + esc(a.kelas_id) + '</span>' +
+          '<div class="small muted">' + esc(a.tgl_publikasi) + '</div><p style="margin:6px 0 0;">' + esc(disp.isi) + '</p></div>' +
           '<button class="btn btn-sm btn-danger" onclick="deleteAnnouncement(\'' + esc(a.id) + '\')">' + esc(t('btn_delete')) + '</button>' +
         '</div>';
       });
@@ -1862,7 +2334,7 @@
       '<h3>' + esc(t('st_add_ann').replace('+ ', '')) + '</h3>' +
       '<div class="form-group"><label class="form-label">' + esc(t('th_target_class')) + '</label><select id="annKelas" class="form-control">' +
         (APP.user.role === 'admin' ? '<option value="*">' + esc(t('all_classes')) + '</option>' : '') +
-        APP.kelasList.map(function (k) { return '<option value="' + esc(k.id) + '">' + esc(k.nama_kelas) + '</option>'; }).join('') +
+        APP.kelasList.map(function (k) { return '<option value="' + esc(k.id) + '">' + esc(kelasLabel(k)) + '</option>'; }).join('') +
       '</select></div>' +
       '<div class="form-group"><label class="form-label">' + esc(t('lbl_ann_title')) + '</label><input id="annJudul" class="form-control"/></div>' +
       '<div class="form-group"><label class="form-label">' + esc(t('lbl_ann_body')) + '</label><textarea id="annIsi" class="form-control"></textarea></div>' +
@@ -1896,21 +2368,53 @@
   // =========================================================================
   function loadAdminAkun() {
     gasCall('admin.getUsers', {}).then(function (users) {
-      var html = '<div class="flex justify-between items-center flex-wrap gap-1 mb-2">' +
-        '<h3>' + esc(t('ad_user_list', { n: users.length })) + '</h3>' +
-        '<div class="flex gap-1"><button class="btn btn-sm btn-outline" onclick="openCsvImportModal()">' + esc(t('ad_btn_csv')) + '</button>' +
-        '<button class="btn btn-sm" onclick="openUserModal()">' + esc(t('ad_btn_add_user')) + '</button></div>' +
-      '</div>' +
-      '<div class="card"><div class="ms-table-wrap"><table class="ms-table"><thead><tr><th>' + esc(t('login_username')) + '</th><th>' + esc(t('th_name')) + '</th><th>' + esc(t('profile_role')) + '</th><th>' + esc(t('th_class')) + '</th><th>' + esc(t('th_status')) + '</th><th>' + esc(t('th_action')) + '</th></tr></thead><tbody>';
-      users.forEach(function (u) {
-        html += '<tr><td><code>' + esc(u.username) + '</code></td><td><strong>' + esc(u.nama) + '</strong></td><td><span class="pill">' + esc(t('role_' + u.role)) + '</span></td><td>' + esc(u.kelas_id || '-') + '</td>' +
-          '<td>' + (u.aktif ? '<span class="pill pill-success">' + esc(t('ad_active')) + '</span>' : '<span class="pill pill-danger">' + esc(t('ad_inactive')) + '</span>') + '</td>' +
-          '<td class="flex gap-1"><button class="btn btn-sm btn-outline" onclick=\'openUserModal(' + JSON.stringify(u).replace(/'/g, '&#39;') + ')\'>' + esc(t('btn_edit')) + '</button>' +
-          '<button class="btn btn-sm btn-accent" onclick="openResetPwdModal(\'' + esc(u.id) + '\',\'' + esc(u.username) + '\')">' + esc(t('ad_reset_pwd')) + '</button></td></tr>';
-      });
-      html += '</tbody></table></div></div>';
-      document.getElementById('staffMain').innerHTML = html;
+      APP._allAdminUsers = users;
+      drawAdminUsersTable();
     });
+  }
+
+  function drawAdminUsersTable() {
+    var users = APP._allAdminUsers || [];
+    var f = APP.userFilter;
+    var filtered = users.filter(function (u) {
+      if (f.role && u.role !== f.role) return false;
+      if (f.status === 'aktif' && !u.aktif) return false;
+      if (f.status === 'nonaktif' && u.aktif) return false;
+      if (f.q) {
+        var n = f.q.toLowerCase();
+        if (u.username.toLowerCase().indexOf(n) < 0 && u.nama.toLowerCase().indexOf(n) < 0) return false;
+      }
+      return true;
+    });
+
+    var html = '<div class="flex justify-between items-center flex-wrap gap-1 mb-2">' +
+      '<h3>' + esc(t('ad_user_list', { n: filtered.length })) + '</h3>' +
+      '<div class="flex gap-1"><button class="btn btn-sm btn-outline" onclick="openCsvImportModal()">' + esc(t('ad_btn_csv')) + '</button>' +
+      '<button class="btn btn-sm" onclick="openUserModal()">' + esc(t('ad_btn_add_user')) + '</button></div>' +
+    '</div>' +
+    '<div class="card mb-2"><div class="flex flex-wrap gap-1">' +
+      '<input class="form-control" style="max-width:240px;" placeholder="' + esc(t('search_user_ph')) + '" value="' + esc(f.q) + '" oninput="APP.userFilter.q=this.value;drawAdminUsersTable()"/>' +
+      '<select class="form-control" style="width:auto;" onchange="APP.userFilter.role=this.value;drawAdminUsersTable()">' +
+        '<option value="">' + esc(t('all_roles')) + '</option>' +
+        '<option value="admin" ' + (f.role === 'admin' ? 'selected' : '') + '>' + esc(t('role_admin')) + '</option>' +
+        '<option value="guru" ' + (f.role === 'guru' ? 'selected' : '') + '>' + esc(t('role_guru')) + '</option>' +
+        '<option value="siswa" ' + (f.role === 'siswa' ? 'selected' : '') + '>' + esc(t('role_siswa')) + '</option>' +
+      '</select>' +
+      '<select class="form-control" style="width:auto;" onchange="APP.userFilter.status=this.value;drawAdminUsersTable()">' +
+        '<option value="">' + esc(t('all_status')) + '</option>' +
+        '<option value="aktif" ' + (f.status === 'aktif' ? 'selected' : '') + '>' + esc(t('ad_active')) + '</option>' +
+        '<option value="nonaktif" ' + (f.status === 'nonaktif' ? 'selected' : '') + '>' + esc(t('ad_inactive')) + '</option>' +
+      '</select>' +
+    '</div></div>' +
+    '<div class="card"><div class="ms-table-wrap"><table class="ms-table"><thead><tr><th>' + esc(t('login_username')) + '</th><th>' + esc(t('th_name')) + '</th><th>' + esc(t('profile_role')) + '</th><th>' + esc(t('th_class')) + '</th><th>' + esc(t('th_status')) + '</th><th>' + esc(t('th_action')) + '</th></tr></thead><tbody>';
+    filtered.forEach(function (u) {
+      html += '<tr><td><code>' + esc(u.username) + '</code></td><td><strong>' + esc(u.nama) + '</strong></td><td><span class="pill">' + esc(t('role_' + u.role)) + '</span></td><td>' + esc(u.kelas_id || '-') + '</td>' +
+        '<td>' + (u.aktif ? '<span class="pill pill-success">' + esc(t('ad_active')) + '</span>' : '<span class="pill pill-danger">' + esc(t('ad_inactive')) + '</span>') + '</td>' +
+        '<td class="flex gap-1"><button class="btn btn-sm btn-outline" onclick=\'openUserModal(' + JSON.stringify(u).replace(/'/g, '&#39;') + ')\'>' + esc(t('btn_edit')) + '</button>' +
+        '<button class="btn btn-sm btn-accent" onclick="openResetPwdModal(\'' + esc(u.id) + '\',\'' + esc(u.username) + '\')">' + esc(t('ad_reset_pwd')) + '</button></td></tr>';
+    });
+    html += '</tbody></table></div></div>';
+    document.getElementById('staffMain').innerHTML = html;
   }
 
   function openUserModal(u) {
@@ -1922,7 +2426,7 @@
       '<div class="grid grid-2">' +
         '<div class="form-group"><label class="form-label">' + esc(t('profile_role')) + '</label><select id="usRole" class="form-control"><option value="siswa" ' + (u.role === 'siswa' ? 'selected' : '') + '>' + esc(t('role_siswa')) + '</option><option value="guru" ' + (u.role === 'guru' ? 'selected' : '') + '>' + esc(t('role_guru')) + '</option><option value="admin" ' + (u.role === 'admin' ? 'selected' : '') + '>' + esc(t('role_admin')) + '</option></select></div>' +
         '<div class="form-group"><label class="form-label">' + esc(t('ad_class_for_student')) + '</label><select id="usKelas" class="form-control"><option value="">-</option>' +
-          APP.kelasList.map(function (k) { return '<option value="' + esc(k.id) + '" ' + (u.kelas_id === k.id ? 'selected' : '') + '>' + esc(k.nama_kelas) + '</option>'; }).join('') +
+          APP.kelasList.map(function (k) { return '<option value="' + esc(k.id) + '" ' + (u.kelas_id === k.id ? 'selected' : '') + '>' + esc(kelasLabel(k)) + '</option>'; }).join('') +
         '</select></div>' +
       '</div>' +
       '<div class="form-group"><label class="form-label">' + esc(u.id ? t('ad_pwd_edit_lbl') : t('ad_pwd_new_lbl')) + '</label><input id="usPwd" type="password" class="form-control"/></div>' +
@@ -1995,7 +2499,7 @@
             '<div class="card-soft"><strong>' + esc(t('ad_scope_kelas')) + '</strong><div class="mt-1">' +
               d.kelasList.map(function (k) {
                 var chk = item.kelas_ids.indexOf(k.id) >= 0 || item.kelas_ids.indexOf('*') >= 0;
-                return '<label style="display:block;"><input type="checkbox" class="hg-kls" value="' + esc(k.id) + '" ' + (chk ? 'checked' : '') + '/> ' + esc(k.nama_kelas) + '</label>';
+                return '<label style="display:block;"><input type="checkbox" class="hg-kls" value="' + esc(k.id) + '" ' + (chk ? 'checked' : '') + '/> ' + esc(kelasLabel(k)) + '</label>';
               }).join('') +
             '</div></div>' +
             '<div class="card-soft"><strong>' + esc(t('ad_scope_bab')) + '</strong><div class="mt-1">' +
@@ -2037,14 +2541,14 @@
         '<div class="card"><div class="flex justify-between items-center mb-1"><h3>' + esc(t('ad_class_list')) + '</h3><button class="btn btn-sm" onclick="openKelasModal()">' + esc(t('ad_add_class')) + '</button></div>' +
         '<div class="ms-table-wrap"><table class="ms-table"><thead><tr><th>ID</th><th>' + esc(t('ad_class_name')) + '</th><th>' + esc(t('ad_class_desc')) + '</th><th>' + esc(t('th_action')) + '</th></tr></thead><tbody>' +
         APP.kelasList.map(function (k) {
-          return '<tr><td><code>' + esc(k.id) + '</code></td><td><strong>' + esc(k.nama_kelas) + '</strong></td><td>' + esc(k.deskripsi) + '</td><td><button class="btn btn-sm btn-outline" onclick=\'openKelasModal(' + JSON.stringify(k).replace(/'/g, '&#39;') + ')\'>' + esc(t('btn_edit')) + '</button></td></tr>';
+          return '<tr><td><code>' + esc(k.id) + '</code></td><td><strong>' + esc(kelasLabel(k)) + '</strong></td><td>' + esc(k.deskripsi) + '</td><td><button class="btn btn-sm btn-outline" onclick=\'openKelasModal(' + JSON.stringify(k).replace(/'/g, '&#39;') + ')\'>' + esc(t('btn_edit')) + '</button></td></tr>';
         }).join('') +
         '</tbody></table></div></div>' +
         '<div class="card"><h3>' + esc(t('ad_assign_title')) + '</h3>' +
         '<div class="ms-table-wrap"><table class="ms-table"><thead><tr><th>' + esc(t('th_student')) + '</th><th>' + esc(t('th_cur_class')) + '</th><th>' + esc(t('th_move_to')) + '</th></tr></thead><tbody>' +
         siswas.map(function (s) {
           return '<tr><td><strong>' + esc(s.nama) + '</strong></td><td>' + esc(s.kelas_id || '-') + '</td><td><select class="form-control" onchange="assignSiswaToKelas(\'' + esc(s.id) + '\',this.value)">' +
-            APP.kelasList.map(function (k) { return '<option value="' + esc(k.id) + '" ' + (s.kelas_id === k.id ? 'selected' : '') + '>' + esc(k.nama_kelas) + '</option>'; }).join('') +
+            APP.kelasList.map(function (k) { return '<option value="' + esc(k.id) + '" ' + (s.kelas_id === k.id ? 'selected' : '') + '>' + esc(kelasLabel(k)) + '</option>'; }).join('') +
           '</select></td></tr>';
         }).join('') +
         '</tbody></table></div></div></div>';
@@ -2077,47 +2581,81 @@
     });
   }
 
-  // --- Admin: Pengaturan, Log & Cadangan ---
+  // --- Admin: Pengaturan, Log (Cari/Filter), Cadangan & Bersih Sesi ---
   function loadAdminSistem() {
     gasCall('admin.getSystemData', {}).then(function (d) {
-      var s = d.settings;
-      var html = '<div class="grid grid-2 mb-2">' +
-        '<div class="card"><h3>' + esc(t('ad_sys_settings')) + '</h3>' +
-          '<div class="form-group"><label class="form-label">' + esc(t('ad_school_name')) + '</label><input id="cfgSekolah" class="form-control" value="' + esc(s.nama_sekolah || '') + '"/></div>' +
-          '<div class="form-group"><label class="form-label">' + esc(t('ad_school_year')) + '</label><input id="cfgTa" class="form-control" value="' + esc(s.tahun_ajaran || '') + '"/></div>' +
-          '<div class="grid grid-2"><div class="form-group"><label class="form-label">' + esc(t('ad_uts_scope')) + '</label><input id="cfgUts" class="form-control" value="' + esc(s.cakupan_uts || '1,2,3') + '"/></div>' +
-          '<div class="form-group"><label class="form-label">' + esc(t('ad_uas_scope')) + '</label><input id="cfgUas" class="form-control" value="' + esc(s.cakupan_uas || '1,2,3,4,5') + '"/></div></div>' +
-          '<label class="flex items-center gap-1 mb-2"><input type="checkbox" id="cfgLb" ' + (s.aktif_leaderboard !== 'false' ? 'checked' : '') + '/> ' + esc(t('ad_enable_lb')) + '</label>' +
-          '<button class="btn" onclick="saveAdminSettings()">' + esc(t('btn_save_settings')) + '</button>' +
-        '</div>' +
-        '<div class="card"><h3>' + esc(t('ad_db_backup')) + '</h3>' +
-          '<p class="small">' + t('ad_db_counts', d.counts) + '</p>' +
-          '<div class="flex flex-wrap gap-1 mt-2">' +
-            '<a class="btn btn-outline" target="_blank" rel="noopener" href="' + esc(d.spreadsheetUrl) + '">' + esc(t('btn_open_sheet')) + '</a>' +
-            '<button class="btn btn-success" onclick="downloadJsonBackup()">' + esc(t('btn_dl_backup')) + '</button>' +
-          '</div>' +
-        '</div>' +
-      '</div>';
-
-      html += '<div class="card"><h3>' + esc(t('ad_recent_logs')) + '</h3><div class="ms-table-wrap"><table class="ms-table"><thead><tr><th>' + esc(t('th_time')) + '</th><th>' + esc(t('th_user')) + '</th><th>' + esc(t('profile_role')) + '</th><th>' + esc(t('th_action')) + '</th><th>' + esc(t('th_target')) + '</th></tr></thead><tbody>' +
-        d.logs.slice(0, 40).map(function (l) {
-          return '<tr><td class="small">' + esc(formatDateShort(l.dibuat_pada)) + '</td><td>' + esc(l.username) + '</td><td>' + esc(l.role) + '</td><td><code>' + esc(l.aksi) + '</code></td><td class="small">' + esc(l.target) + '</td></tr>';
-        }).join('') +
-      '</tbody></table></div></div>';
-      document.getElementById('staffMain').innerHTML = html;
+      APP._adminSystemData = d;
+      drawAdminSystemView();
     });
   }
 
-  function saveAdminSettings() {
-    gasCall('admin.saveSettings', {
-      settings: {
-        nama_sekolah: document.getElementById('cfgSekolah').value,
-        tahun_ajaran: document.getElementById('cfgTa').value,
-        cakupan_uts: document.getElementById('cfgUts').value,
-        cakupan_uas: document.getElementById('cfgUas').value,
-        aktif_leaderboard: document.getElementById('cfgLb').checked ? 'true' : 'false'
+  function drawAdminSystemView() {
+    var d = APP._adminSystemData;
+    if (!d) return;
+    var s = d.settings;
+    var lf = APP.logFilter;
+    var logs = (d.logs || []).filter(function (l) {
+      if (lf.role && l.role !== lf.role) return false;
+      if (lf.q) {
+        var n = lf.q.toLowerCase();
+        if (String(l.username).toLowerCase().indexOf(n) < 0 && String(l.aksi).toLowerCase().indexOf(n) < 0 && String(l.target).toLowerCase().indexOf(n) < 0) return false;
       }
-    }).then(function () { showToast(t('toast_settings_saved'), 'success'); });
+      return true;
+    });
+
+    var html = '<div class="grid grid-2 mb-2">' +
+      '<div class="card"><h3>' + esc(t('ad_sys_settings')) + '</h3>' +
+        '<div class="form-group"><label class="form-label">' + esc(t('ad_school_name')) + '</label><input id="cfgSekolah" class="form-control" value="' + esc(s.nama_sekolah || '') + '"/></div>' +
+        '<div class="form-group"><label class="form-label">' + esc(t('ad_school_year')) + '</label><input id="cfgTa" class="form-control" value="' + esc(s.tahun_ajaran || '') + '"/></div>' +
+        '<div class="grid grid-2"><div class="form-group"><label class="form-label">' + esc(t('ad_uts_scope')) + '</label><input id="cfgUts" class="form-control" value="' + esc(s.cakupan_uts || '1,2,3') + '"/></div>' +
+        '<div class="form-group"><label class="form-label">' + esc(t('ad_uas_scope')) + '</label><input id="cfgUas" class="form-control" value="' + esc(s.cakupan_uas || '1,2,3,4,5') + '"/></div></div>' +
+        '<label class="flex items-center gap-1 mb-2"><input type="checkbox" id="cfgLb" ' + (s.aktif_leaderboard !== 'false' ? 'checked' : '') + '/> ' + esc(t('ad_enable_lb')) + '</label>' +
+        '<button class="btn" onclick="saveAdminSettings()">' + esc(t('btn_save_settings')) + '</button>' +
+      '</div>' +
+      '<div class="card"><h3>' + esc(t('ad_db_backup')) + '</h3>' +
+        '<p class="small">' + t('ad_db_counts', d.counts) + '</p>' +
+        '<div class="flex flex-wrap gap-1 mt-2">' +
+          '<a class="btn btn-outline" target="_blank" rel="noopener" href="' + esc(d.spreadsheetUrl) + '">' + esc(t('btn_open_sheet')) + '</a>' +
+          '<button class="btn btn-success" onclick="downloadJsonBackup()">' + esc(t('btn_dl_backup')) + '</button>' +
+          '<button class="btn btn-outline" onclick="cleanupExpiredSessions()">' + esc(t('btn_clean_sesi')) + '</button>' +
+        '</div>' +
+      '</div>' +
+    '</div>';
+
+    html += '<div class="card"><div class="flex justify-between items-center flex-wrap gap-1 mb-2"><h3>' + esc(t('ad_recent_logs')) + '</h3>' +
+      '<div class="flex gap-1"><input class="form-control" style="max-width:220px;" placeholder="' + esc(t('search_log_ph')) + '" value="' + esc(lf.q) + '" oninput="APP.logFilter.q=this.value;drawAdminSystemView()"/>' +
+      '<select class="form-control" style="width:auto;" onchange="APP.logFilter.role=this.value;drawAdminSystemView()">' +
+        '<option value="">' + esc(t('all_roles')) + '</option>' +
+        '<option value="admin" ' + (lf.role === 'admin' ? 'selected' : '') + '>Admin</option>' +
+        '<option value="guru" ' + (lf.role === 'guru' ? 'selected' : '') + '>' + esc(t('role_guru')) + '</option>' +
+        '<option value="siswa" ' + (lf.role === 'siswa' ? 'selected' : '') + '>' + esc(t('role_siswa')) + '</option>' +
+      '</select></div></div>' +
+      '<div class="ms-table-wrap"><table class="ms-table"><thead><tr><th>' + esc(t('th_time')) + '</th><th>' + esc(t('th_user')) + '</th><th>' + esc(t('profile_role')) + '</th><th>' + esc(t('th_action')) + '</th><th>' + esc(t('th_target')) + '</th></tr></thead><tbody>' +
+      logs.slice(0, 40).map(function (l) {
+        return '<tr><td class="small">' + esc(formatDateShort(l.dibuat_pada)) + '</td><td>' + esc(l.username) + '</td><td>' + esc(l.role) + '</td><td><code>' + esc(l.aksi) + '</code></td><td class="small">' + esc(l.target) + '</td></tr>';
+      }).join('') +
+    '</tbody></table></div></div>';
+    document.getElementById('staffMain').innerHTML = html;
+  }
+
+  function saveAdminSettings() {
+    var payload = {
+      nama_sekolah: document.getElementById('cfgSekolah').value,
+      tahun_ajaran: document.getElementById('cfgTa').value,
+      cakupan_uts: document.getElementById('cfgUts').value,
+      cakupan_uas: document.getElementById('cfgUas').value,
+      aktif_leaderboard: document.getElementById('cfgLb').checked ? 'true' : 'false'
+    };
+    gasCall('admin.saveSettings', { settings: payload }).then(function () {
+      APP.schoolMeta = payload;
+      showToast(t('toast_settings_saved'), 'success');
+    });
+  }
+
+  function cleanupExpiredSessions() {
+    gasCall('admin.cleanupSessions', {}).then(function (r) {
+      showToast(t('toast_sesi_cleaned', { n: r.deleted }), 'success');
+    });
   }
 
   function downloadJsonBackup() {

@@ -10,7 +10,7 @@
       btn_light_title: 'Ganti ke Mode Terang',
       btn_dark_title: 'Ganti ke Mode Gelap',
 
-      // Auth & Umum
+      // Auth & Splash
       login_desc: 'Masuk menggunakan akun yang diberikan oleh sekolah atau guru kamu.',
       login_username: 'Username',
       login_username_ph: 'Contoh: siswa1',
@@ -19,16 +19,16 @@
       login_btn: 'Masuk ke MathSmart',
       login_help: 'Lupa kata sandi? Hubungi <strong>Admin</strong> atau wali kelasmu untuk mengatur ulang kata sandi.',
       loading_default: 'Memuat MathSmart...',
-      splash_badge: 'Memuat Ruang Kerja',
-      splash_title: 'Selamat datang di MathSmart!',
-      splash_subtitle: 'Sedang menyiapkan data kelas, materi, dan aktivitas terbaru Anda...',
-      splash_step: 'Menyinkronkan sesi & hak akses...',
       loading_processing: 'Memproses...',
       loading_login: 'Memeriksa akun...',
       loading_session: 'Memulihkan sesi...',
       loading_upload: 'Mengunggah ke Google Drive...',
       loading_exam_start: 'Menyiapkan soal ujian...',
       loading_exam_submit: 'Mengirim dan menilai jawaban...',
+      splash_badge: 'Memuat Ruang Kerja',
+      splash_title: 'Selamat datang di MathSmart!',
+      splash_subtitle: 'Sedang menyiapkan data kelas, materi, dan aktivitas terbaru Anda...',
+      splash_step: 'Menyinkronkan sesi & hak akses...',
       toast_welcome: 'Selamat datang, {name}!',
       toast_logged_out: 'Anda telah keluar.',
       toast_file_too_big: 'Ukuran file maksimal 5 MB.',
@@ -36,6 +36,7 @@
       err_gas_unavailable: 'Layanan google.script.run tidak tersedia.',
       err_generic: 'Terjadi kesalahan.',
       btn_cancel: 'Batal',
+      btn_close: 'Tutup',
       btn_confirm: 'Ya, Lanjutkan',
       btn_save: 'Simpan',
       btn_edit: 'Edit',
@@ -46,7 +47,7 @@
       btn_menu: 'Menu',
       optional: 'Opsional...',
 
-      // Kategori & Peran
+      // Kategori, Jenis & Peran
       cat_latihan: 'Latihan',
       cat_evaluasi_bab: 'Evaluasi Bab',
       cat_uts: 'UTS',
@@ -59,6 +60,9 @@
       all_classes: 'Semua Kelas (*)',
       all_classes_scope: 'Semua Kelas Diampu',
       all_babs: 'Semua Bab',
+      all_roles: 'Semua Peran',
+      all_types: 'Semua Jenis',
+      all_status: 'Semua Status',
       bab_n: 'Bab {n}',
 
       // Profil & Preferensi
@@ -73,9 +77,13 @@
       cp_old: 'Kata Sandi Lama',
       cp_new: 'Kata Sandi Baru (min. 6 karakter)',
       cp_btn: 'Simpan Kata Sandi Baru',
-      pref_title: 'Preferensi Bahasa & Tema Tampilan',
+      pref_title: 'Preferensi Bahasa, Ukuran Teks & Tema',
       pref_lang: 'Bahasa Antarmuka',
       pref_theme: 'Tema Tampilan',
+      pref_text_size: 'Ukuran Teks',
+      size_sm: 'Kecil',
+      size_md: 'Normal',
+      size_lg: 'Besar',
 
       // Navigasi Siswa
       nav_s_home: 'Beranda',
@@ -102,12 +110,12 @@
       s_all_tasks_done: 'Hebat! Semua tugas saat ini sudah dikerjakan.',
       s_due: 'Tenggat: {date}',
       s_do_now: 'Kerjakan',
-      s_ready_exams: 'Ujian Siap Dikerjakan',
+      s_ready_exams: 'Ujian & Latihan Siap Dikerjakan',
       s_no_exams: 'Tidak ada ujian yang perlu dikerjakan.',
       s_start: 'Mulai',
       s_latest_ann: 'Pengumuman Terbaru',
 
-      // Materi Siswa
+      // Materi Siswa & TTS & Galeri
       s_back_bab: '← Kembali ke Bab {n}',
       s_bab_identity: 'Identitas Pembelajaran',
       s_bab_goals: 'Tujuan Pembelajaran',
@@ -122,6 +130,10 @@
       s_mark_done_btn: '✓ Tandai Sudah Dipelajari (+10 Poin)',
       s_toast_materi_new: 'Hebat! +10 Poin untukmu!',
       s_toast_materi_old: 'Materi sudah ditandai selesai.',
+      btn_listen: '🔊 Dengarkan',
+      btn_stop_listen: '⏹️ Hentikan Suara',
+      tts_not_supported: 'Browser ini belum mendukung pembaca suara otomatis.',
+      img_zoom_hint: 'Klik gambar untuk memperbesar',
 
       // Tugas Siswa
       s_tasks_title: 'Daftar Tugas',
@@ -143,8 +155,11 @@
       // Ujian Siswa
       s_ujian_title: 'Latihan, Evaluasi Bab, UTS & UAS',
       s_tab_all: 'Semua',
+      s_tab_latihan_eval: 'Latihan & Evaluasi (25 Soal)',
+      s_tab_uts_uas: 'UTS & UAS',
       s_no_ujian_cat: 'Belum ada ujian aktif pada kategori ini.',
       s_soal_count_dur: '{count} soal • {dur} menit',
+      s_soal_breakdown: 'Rincian: {pg} PG, {isian} Uraian Singkat, {essay} Essay',
       s_bab_attempts: 'Bab: {bab} • Percobaan: {used}/{max}',
       s_resume_exam: '▶ Lanjutkan Ujian',
       s_start_exam: '🚀 Mulai Kerjakan',
@@ -163,7 +178,11 @@
       s_autosave_ready: 'Siap',
       s_autosave_saving: 'Menyimpan...',
       s_autosave_saved: 'Tersimpan otomatis',
+      s_autosave_local: 'Tersimpan lokal (cadangan)',
       s_submit_exam_btn: 'Kumpulkan Ujian',
+      s_focus_on: '🎯 Mode Fokus',
+      s_focus_off: '↩️ Keluar Fokus',
+      s_kbd_hint: 'Tips: Panah Kiri/Kanan pindah soal • Tombol A-D / 1-4 pilih jawaban PG',
       s_q_nav_label: 'Navigasi Nomor Soal:',
       s_q_of: 'Soal {idx} dari {total}',
       s_weight_pts: 'Bobot: {bobot} poin',
@@ -193,13 +212,17 @@
       s_key_exp: 'Kunci / Pembahasan:',
       s_teacher_note: 'Catatan Guru:',
 
-      // Nilai, Lencana & Leaderboard Siswa
+      // Nilai, Lencana, Rapor Orang Tua & Leaderboard
       s_ach_summary: 'Ringkasan Prestasi',
       s_pts_word: '{poin} Poin',
       s_lv_badges: 'Level {level} • {count} Lencana Diraih',
       s_badge_collection: 'Koleksi Lencana',
       s_history_title: 'Riwayat Nilai Ujian & Latihan',
       s_no_history: 'Kamu belum menyelesaikan ujian atau latihan.',
+      btn_print_parent: '🖨️ Cetak Rapor Mini Orang Tua',
+      parent_rep_title: 'Ringkasan Perkembangan Belajar Siswa (Untuk Orang Tua/Wali)',
+      parent_rep_note: 'Dokumen ini menampilkan capaian belajar mandiri siswa pada LMS MathSmart Kelas III SD.',
+      parent_rep_cheer: 'Terus semangat belajar bersama di rumah! Apresiasi setiap usaha dan latihan anak.',
       th_title: 'Judul',
       th_category: 'Kategori',
       th_pg_score: 'Skor PG',
@@ -264,7 +287,7 @@
       st_stat_wait_grade: '{n} tugas menunggu nilai',
       st_stat_exam_corr: 'Ujian & Perlu Koreksi',
 
-      // Staff Materi
+      // Staff Materi + Visual Editor + Galeri SVG + Preview
       st_edit_bab_id: '✏️ Edit Identitas Bab {n}',
       st_add_materi: '+ Tambah Materi',
       st_edit_materi: 'Edit Materi',
@@ -274,10 +297,19 @@
       th_target_class: 'Kelas Tujuan',
       lbl_materi_title: 'Judul Materi',
       lbl_short_desc: 'Deskripsi Ringkas',
-      lbl_materi_html: 'Isi Materi (HTML sederhana / tabel / [[TURUS5]])',
+      lbl_materi_html: 'Isi Materi (Editor Visual atau Sumber HTML)',
+      btn_bold: 'Tebal',
+      btn_italic: 'Miring',
+      btn_list: '• Daftar',
       btn_add_table: '+ Tabel',
+      btn_add_susun: '+ Susun Pendek',
       btn_add_tally: '+ Turus 5',
-      lbl_img_url: 'URL Gambar',
+      btn_toggle_src: 'Sumber HTML',
+      btn_preview: '👁️ Pratinjau',
+      btn_pick_svg: '🖼️ Ilustrasi Bawaan',
+      svg_gallery_title: 'Pilih Ilustrasi Matematika Bawaan',
+      svg_gallery_desc: 'Klik salah satu ilustrasi vektor orisinal di bawah untuk langsung dipasang.',
+      lbl_img_url: 'URL Gambar / Ilustrasi',
       lbl_pdf_url: 'URL PDF',
       btn_upload: 'Unggah',
       lbl_yt_url: 'Tautan YouTube (opsional)',
@@ -318,11 +350,13 @@
       st_not_sent_yet: 'Belum mengirimkan tugas.',
       toast_task_graded: 'Nilai tugas disimpan.',
 
-      // Staff Bank Soal & Ujian
+      // Staff Bank Soal & Ujian + Search + Pagination + Duplicate
       tab_exam_compose: 'Daftar Ujian & Penyusunan',
       tab_question_bank: 'Bank Soal & Gambar',
       st_exam_list_title: 'Daftar Latihan, Evaluasi Bab, UTS & UAS',
       st_add_exam: '+ Susun Ujian Baru',
+      btn_duplicate: 'Duplikat',
+      toast_exam_duplicated: 'Ujian berhasil diduplikasi sebagai Draft.',
       th_questions: 'Soal',
       th_duration: 'Durasi',
       btn_edit_pick: 'Edit / Pilih Soal',
@@ -344,6 +378,10 @@
       cfm_del_exam_t: 'Hapus Ujian?',
       cfm_del_exam_m: 'Ujian akan dihapus permanen.',
       btn_add_q: '+ Tambah Soal',
+      search_q_ph: 'Cari teks soal atau kunci...',
+      search_user_ph: 'Cari nama atau username...',
+      search_log_ph: 'Cari aksi, pengguna, atau target...',
+      page_info: 'Halaman {page} dari {total} ({count} data)',
       th_bab_no: 'Bab / No',
       th_type: 'Jenis',
       th_q_text: 'Teks Soal',
@@ -393,10 +431,14 @@
       btn_save_next: 'Simpan & Lanjut Siswa Berikutnya →',
       toast_corr_saved: 'Nilai koreksi disimpan! Nilai akhir: {nilai}',
 
-      // Rekap & Pemantauan
+      // Rekap, Cetak Kop Resmi & Pemantauan
       lbl_filter_class: 'Filter Kelas:',
       btn_export_csv: '📥 Ekspor CSV (Excel)',
-      btn_print_pdf: '🖨️ Cetak Laporan / PDF',
+      btn_print_pdf: '🖨️ Cetak Laporan Resmi / PDF',
+      print_report_heading: 'LAPORAN REKAPITULASI NILAI MATEMATIKA KELAS III SD',
+      print_school_year: 'Tahun Ajaran {ta} • Dicetak pada {date}',
+      print_sign_teacher: 'Guru Pengampu / Wali Kelas',
+      print_sign_principal: 'Mengetahui, Kepala Sekolah',
       st_recap_title: 'Rekapitulasi Nilai Siswa',
       th_materi: 'Materi',
       th_tugas: 'Tugas',
@@ -472,7 +514,9 @@
       ad_db_counts: 'Pengguna: <strong>{pengguna}</strong> • Kelas: <strong>{kelas}</strong> • Materi: <strong>{materi}</strong> • Soal: <strong>{soal}</strong> • Ujian: <strong>{ujian}</strong>',
       btn_open_sheet: '📊 Buka Google Spreadsheet',
       btn_dl_backup: '💾 Unduh Cadangan JSON',
+      btn_clean_sesi: '🧹 Bersihkan Sesi Kedaluwarsa',
       toast_backup_dl: 'Cadangan JSON diunduh.',
+      toast_sesi_cleaned: 'Berhasil membersihkan {n} sesi kedaluwarsa.',
       ad_recent_logs: 'Log Aktivitas Terbaru',
       th_time: 'Waktu',
       th_user: 'Pengguna',
@@ -512,7 +556,7 @@
       btn_light_title: 'Switch to Light Mode',
       btn_dark_title: 'Switch to Dark Mode',
 
-      // Auth & Common
+      // Auth & Splash
       login_desc: 'Sign in with the account provided by your school or teacher.',
       login_username: 'Username',
       login_username_ph: 'Example: siswa1',
@@ -521,16 +565,16 @@
       login_btn: 'Sign In to MathSmart',
       login_help: 'Forgot password? Contact your <strong>Admin</strong> or homeroom teacher to reset your password.',
       loading_default: 'Loading MathSmart...',
-      splash_badge: 'Loading Workspace',
-      splash_title: 'Welcome to MathSmart!',
-      splash_subtitle: 'Preparing your class data, lessons, and latest activities...',
-      splash_step: 'Syncing session & permissions...',
       loading_processing: 'Processing...',
       loading_login: 'Checking account...',
       loading_session: 'Restoring session...',
       loading_upload: 'Uploading to Google Drive...',
       loading_exam_start: 'Preparing exam questions...',
       loading_exam_submit: 'Submitting and grading answers...',
+      splash_badge: 'Loading Workspace',
+      splash_title: 'Welcome to MathSmart!',
+      splash_subtitle: 'Preparing your class data, lessons, and latest activities...',
+      splash_step: 'Syncing session & permissions...',
       toast_welcome: 'Welcome, {name}!',
       toast_logged_out: 'You have signed out.',
       toast_file_too_big: 'Maximum file size is 5 MB.',
@@ -538,6 +582,7 @@
       err_gas_unavailable: 'google.script.run service is unavailable.',
       err_generic: 'An error occurred.',
       btn_cancel: 'Cancel',
+      btn_close: 'Close',
       btn_confirm: 'Yes, Continue',
       btn_save: 'Save',
       btn_edit: 'Edit',
@@ -548,7 +593,7 @@
       btn_menu: 'Menu',
       optional: 'Optional...',
 
-      // Categories & Roles
+      // Categories, Types & Roles
       cat_latihan: 'Practice',
       cat_evaluasi_bab: 'Chapter Evaluation',
       cat_uts: 'Midterm (UTS)',
@@ -561,6 +606,9 @@
       all_classes: 'All Classes (*)',
       all_classes_scope: 'All Assigned Classes',
       all_babs: 'All Chapters',
+      all_roles: 'All Roles',
+      all_types: 'All Types',
+      all_status: 'All Statuses',
       bab_n: 'Chapter {n}',
 
       // Profile & Preferences
@@ -575,9 +623,13 @@
       cp_old: 'Current Password',
       cp_new: 'New Password (min. 6 characters)',
       cp_btn: 'Save New Password',
-      pref_title: 'Language & Display Theme Preferences',
+      pref_title: 'Language, Text Size & Theme Preferences',
       pref_lang: 'Interface Language',
       pref_theme: 'Display Theme',
+      pref_text_size: 'Text Size',
+      size_sm: 'Small',
+      size_md: 'Normal',
+      size_lg: 'Large',
 
       // Student Navigation
       nav_s_home: 'Home',
@@ -604,12 +656,12 @@
       s_all_tasks_done: 'Awesome! All current assignments are submitted.',
       s_due: 'Due: {date}',
       s_do_now: 'Open',
-      s_ready_exams: 'Available Exams',
+      s_ready_exams: 'Available Exams & Practice',
       s_no_exams: 'No exams pending right now.',
       s_start: 'Start',
       s_latest_ann: 'Latest Announcements',
 
-      // Student Materials
+      // Student Materials, TTS & Gallery
       s_back_bab: '← Back to Chapter {n}',
       s_bab_identity: 'Learning Identity',
       s_bab_goals: 'Learning Objectives',
@@ -624,6 +676,10 @@
       s_mark_done_btn: '✓ Mark as Completed (+10 Points)',
       s_toast_materi_new: 'Awesome! +10 Points earned!',
       s_toast_materi_old: 'Lesson is already marked as completed.',
+      btn_listen: '🔊 Listen',
+      btn_stop_listen: '⏹️ Stop Audio',
+      tts_not_supported: 'Text-to-Speech is not supported in this browser.',
+      img_zoom_hint: 'Click image to zoom',
 
       // Student Assignments
       s_tasks_title: 'Assignments',
@@ -645,8 +701,11 @@
       // Student Exams
       s_ujian_title: 'Practice, Chapter Evaluations, Midterm & Final Exams',
       s_tab_all: 'All',
+      s_tab_latihan_eval: 'Practice & Eval (25 Qs)',
+      s_tab_uts_uas: 'Midterm & Final',
       s_no_ujian_cat: 'No active exams in this category.',
       s_soal_count_dur: '{count} questions • {dur} min',
+      s_soal_breakdown: 'Breakdown: {pg} MC, {isian} Short Answer, {essay} Essay',
       s_bab_attempts: 'Chapter: {bab} • Attempts: {used}/{max}',
       s_resume_exam: '▶ Resume Exam',
       s_start_exam: '🚀 Start Exam',
@@ -665,7 +724,11 @@
       s_autosave_ready: 'Ready',
       s_autosave_saving: 'Saving...',
       s_autosave_saved: 'Auto-saved',
+      s_autosave_local: 'Saved locally (backup)',
       s_submit_exam_btn: 'Submit Exam',
+      s_focus_on: '🎯 Focus Mode',
+      s_focus_off: '↩️ Exit Focus',
+      s_kbd_hint: 'Tip: Left/Right arrows move questions • Keys A-D / 1-4 select MC answer',
       s_q_nav_label: 'Question Navigator:',
       s_q_of: 'Question {idx} of {total}',
       s_weight_pts: 'Weight: {bobot} pts',
@@ -695,13 +758,17 @@
       s_key_exp: 'Answer Key / Explanation:',
       s_teacher_note: 'Teacher Note:',
 
-      // Student Grades, Badges & Leaderboard
+      // Student Grades, Badges, Parent Mini Report & Leaderboard
       s_ach_summary: 'Achievement Summary',
       s_pts_word: '{poin} Points',
       s_lv_badges: 'Level {level} • {count} Badges Earned',
       s_badge_collection: 'Badge Collection',
       s_history_title: 'Exam & Practice Score History',
       s_no_history: 'You have not completed any exams or practices yet.',
+      btn_print_parent: '🖨️ Print Parent Mini Report',
+      parent_rep_title: 'Student Learning Progress Summary (For Parents/Guardians)',
+      parent_rep_note: 'This summary shows independent learning achievements on MathSmart Grade 3 Elementary LMS.',
+      parent_rep_cheer: 'Keep encouraging learning together at home! Celebrate every effort and practice.',
       th_title: 'Title',
       th_category: 'Category',
       th_pg_score: 'MC Score',
@@ -766,7 +833,7 @@
       st_stat_wait_grade: '{n} assignment(s) awaiting grade',
       st_stat_exam_corr: 'Exams & Pending Grading',
 
-      // Staff Materials
+      // Staff Materials + Visual Editor + SVG Gallery + Preview
       st_edit_bab_id: '✏️ Edit Chapter {n} Identity',
       st_add_materi: '+ Add Lesson',
       st_edit_materi: 'Edit Lesson',
@@ -776,10 +843,19 @@
       th_target_class: 'Target Class',
       lbl_materi_title: 'Lesson Title',
       lbl_short_desc: 'Short Description',
-      lbl_materi_html: 'Lesson Content (simple HTML / table / [[TURUS5]])',
+      lbl_materi_html: 'Lesson Content (Visual Editor or HTML Source)',
+      btn_bold: 'Bold',
+      btn_italic: 'Italic',
+      btn_list: '• List',
       btn_add_table: '+ Table',
+      btn_add_susun: '+ Vertical Math',
       btn_add_tally: '+ Tally 5',
-      lbl_img_url: 'Image URL',
+      btn_toggle_src: 'HTML Source',
+      btn_preview: '👁️ Preview',
+      btn_pick_svg: '🖼️ Built-in Illustrations',
+      svg_gallery_title: 'Choose Built-in Math Illustration',
+      svg_gallery_desc: 'Click any original vector illustration below to attach it immediately.',
+      lbl_img_url: 'Image / Illustration URL',
       lbl_pdf_url: 'PDF URL',
       btn_upload: 'Upload',
       lbl_yt_url: 'YouTube Link (optional)',
@@ -825,6 +901,8 @@
       tab_question_bank: 'Question Bank & Images',
       st_exam_list_title: 'Practice, Chapter Evaluations, Midterm & Final Exams',
       st_add_exam: '+ Build New Exam',
+      btn_duplicate: 'Duplicate',
+      toast_exam_duplicated: 'Exam duplicated as Draft.',
       th_questions: 'Questions',
       th_duration: 'Duration',
       btn_edit_pick: 'Edit / Pick Questions',
@@ -846,6 +924,10 @@
       cfm_del_exam_t: 'Delete Exam?',
       cfm_del_exam_m: 'This exam will be permanently deleted.',
       btn_add_q: '+ Add Question',
+      search_q_ph: 'Search question text or key...',
+      search_user_ph: 'Search name or username...',
+      search_log_ph: 'Search action, user, or target...',
+      page_info: 'Page {page} of {total} ({count} items)',
       th_bab_no: 'Ch / No',
       th_type: 'Type',
       th_q_text: 'Question Text',
@@ -895,10 +977,14 @@
       btn_save_next: 'Save & Next Student →',
       toast_corr_saved: 'Manual grade saved! Final score: {nilai}',
 
-      // Recap & Monitoring
+      // Recap, Official Print & Monitoring
       lbl_filter_class: 'Filter Class:',
       btn_export_csv: '📥 Export CSV (Excel)',
-      btn_print_pdf: '🖨️ Print Report / PDF',
+      btn_print_pdf: '🖨️ Print Official Report / PDF',
+      print_report_heading: 'GRADE 3 ELEMENTARY MATHEMATICS GRADE REPORT',
+      print_school_year: 'Academic Year {ta} • Printed on {date}',
+      print_sign_teacher: 'Subject / Homeroom Teacher',
+      print_sign_principal: 'Approved by, School Principal',
       st_recap_title: 'Student Grade Recapitulation',
       th_materi: 'Lessons',
       th_tugas: 'Tasks',
@@ -974,7 +1060,9 @@
       ad_db_counts: 'Users: <strong>{pengguna}</strong> • Classes: <strong>{kelas}</strong> • Lessons: <strong>{materi}</strong> • Questions: <strong>{soal}</strong> • Exams: <strong>{ujian}</strong>',
       btn_open_sheet: '📊 Open Google Spreadsheet',
       btn_dl_backup: '💾 Download JSON Backup',
+      btn_clean_sesi: '🧹 Clean Expired Sessions',
       toast_backup_dl: 'JSON backup downloaded.',
+      toast_sesi_cleaned: 'Cleaned {n} expired session(s).',
       ad_recent_logs: 'Recent Activity Logs',
       th_time: 'Time',
       th_user: 'User',
@@ -1006,6 +1094,42 @@
     }
   };
 
+  var BAB_TITLES_EN = {
+    1: 'Whole Numbers up to 1,000',
+    2: 'Mathematical Sentences',
+    3: 'Measuring Length and Weight',
+    4: 'Elements of Plane Figures',
+    5: 'Presenting Data in Tables'
+  };
+
+  var IDENTITAS_KEY_EN = {
+    'Satuan Pendidikan': 'Education Unit',
+    'Mata Pelajaran': 'Subject',
+    'Mata pelajaran': 'Subject',
+    'Kelas': 'Grade',
+    'Kelas / fase': 'Grade / Phase',
+    'Bab': 'Chapter',
+    'Bab / topik': 'Chapter / Topic',
+    'Materi': 'Topic',
+    'Bentuk Evaluasi': 'Evaluation Format',
+    'Jumlah Soal': 'Question Count',
+    'Media Evaluasi': 'Evaluation Media',
+    'Semester': 'Semester',
+    'Alokasi waktu': 'Time Allocation',
+    'Penyusun': 'Author'
+  };
+
+  var SEEDED_ANN_EN = {
+    'ANN-1': {
+      judul: 'Welcome to MathSmart Grade 3 Elementary!',
+      isi: 'Hello young learners! Study Chapters 1 through 5 in order, then complete practices and evaluations to earn points and badges.'
+    },
+    'ANN-2': {
+      judul: 'Chapter 1 Evaluation Preparation (Class 3A)',
+      isi: 'Make sure you have read the Place Value and Vertical Addition/Subtraction lessons before taking the Chapter 1 Evaluation.'
+    }
+  };
+
   var SERVER_MSG_EN = {
     'Username dan kata sandi wajib diisi.': 'Username and password are required.',
     'Username atau kata sandi salah.': 'Invalid username or password.',
@@ -1019,6 +1143,15 @@
     'Kata sandi lama tidak sesuai.': 'Current password does not match.',
     'Kata sandi baru minimal 6 karakter.': 'New password must be at least 6 characters.',
     'Kata sandi berhasil diperbarui.': 'Password updated successfully.',
+    'Judul materi wajib diisi.': 'Lesson title is required.',
+    'Judul tugas wajib diisi.': 'Assignment title is required.',
+    'Judul ujian wajib diisi.': 'Exam title is required.',
+    'Teks soal wajib diisi.': 'Question text is required.',
+    'Nama kelas wajib diisi.': 'Class name is required.',
+    'Tautan YouTube tidak valid. Gunakan URL youtube.com atau youtu.be.': 'Invalid YouTube link. Use youtube.com or youtu.be URL.',
+    'Tautan gambar atau PDF tidak valid.': 'Invalid image or PDF link.',
+    'Tipe file tidak diizinkan. Hanya gambar (PNG/JPG/GIF/WEBP) atau PDF.': 'File type not allowed. Only images (PNG/JPG/GIF/WEBP) or PDF.',
+    'Ukuran file maksimal 5 MB.': 'Maximum file size is 5 MB.',
     'Tidak dijawab': 'Not answered',
     'Cocok persis dengan kunci': 'Exact match with key',
     'Sesuai hasil kunci': 'Matches key result',

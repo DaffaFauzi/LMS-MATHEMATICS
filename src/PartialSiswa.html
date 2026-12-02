@@ -4,11 +4,16 @@
     <div class="flex items-center gap-1">
       <svg width="40" height="40"><use href="#ms-logo"></use></svg>
       <div>
-        <div style="font-family:var(--font-display);font-weight:800;font-size:1.2rem;line-height:1.1;">MathSmart</div>
-        <div id="siswaHeaderSub" style="font-size:0.8rem;opacity:0.92;">Kelas III SD</div>
+        <div style="font-family:var(--font-display);font-weight:800;font-size:1.25rem;line-height:1.1;">MathSmart</div>
+        <div id="siswaHeaderSub" style="font-size:0.82rem;opacity:0.94;">Kelas III SD</div>
       </div>
     </div>
     <div class="flex items-center flex-wrap gap-1">
+      <div class="pref-pill-group" role="group" aria-label="Ukuran Teks">
+        <button type="button" class="pref-btn scale-btn" data-scale="sm" onclick="setStudentScale('sm')" title="A-">A-</button>
+        <button type="button" class="pref-btn scale-btn" data-scale="md" onclick="setStudentScale('md')" title="A">A</button>
+        <button type="button" class="pref-btn scale-btn" data-scale="lg" onclick="setStudentScale('lg')" title="A+">A+</button>
+      </div>
       <div class="pref-pill-group" role="group" aria-label="Bahasa">
         <button type="button" class="pref-btn lang-btn" data-lang="id" onclick="setLang('id')">ID</button>
         <button type="button" class="pref-btn lang-btn" data-lang="en" onclick="setLang('en')">EN</button>

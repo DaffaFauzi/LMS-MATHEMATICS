@@ -374,7 +374,7 @@ function parseYouTubeId(url) {
 function isSafeUrl(url) {
   if (!url) return true;
   var s = String(url).trim();
-  return /^https?:\/\//i.test(s) || /^data:image\/(png|jpeg|jpg|gif|webp);base64,/i.test(s);
+  return /^https?:\/\//i.test(s) || /^data:image\/(png|jpeg|jpg|gif|webp);base64,/i.test(s) || /^svg:\/\/[a-z0-9_]+$/i.test(s);
 }
 
 function uploadFileToDrive(folderSubName, fileName, mimeType, base64Data) {

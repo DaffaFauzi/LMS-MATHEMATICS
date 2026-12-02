@@ -328,6 +328,39 @@ function run() {
     assert.ok(gEval1 && gEval1.rincian_soal && gEval1.rincian_soal.pg === 15);
   });
 
+  test('14. Fitur baru: duplikat ujian, ilustrasi svg://, schoolMeta, dan bersih sesi kedaluwarsa', () => {
+    const dup = env.call('apiCall', 'guru.duplicateUjian', { ujianId: 'UJN-EVAL-BAB1' }, guru1.token);
+    assert.strictEqual(dup.status, 'draft');
+    assert.ok(dup.judul.includes('(Salinan)'));
+    const dupDet = env.call('apiCall', 'guru.getUjianDetail', { ujianId: dup.id }, guru1.token);
+    assert.strictEqual(dupDet.soalIds.length, 25);
+
+    // guru4 tidak berhak duplikat ujian tanpa izin evaluasi_bab
+    assert.throws(() => env.call('apiCall', 'guru.duplicateUjian', { ujianId: 'UJN-EVAL-BAB1' }, guru4.token), /Akses ditolak/);
+
+    // Ilustrasi svg:// diterima pada soal/materi dan URL tidak aman ditolak
+    const matSvg = env.call('apiCall', 'guru.saveMateri', {
+      bab_no: 1, kelas_id: 'KLS-3A', urutan: 10, judul: 'Visual Nilai Tempat',
+      isi_html: '<p>Contoh</p>', gambar_url: 'svg://blok_ratusan'
+    }, guru1.token);
+    assert.strictEqual(matSvg.gambar_url, 'svg://blok_ratusan');
+    assert.throws(() => env.call('apiCall', 'guru.saveMateri', {
+      bab_no: 1, kelas_id: 'KLS-3A', urutan: 11, judul: 'Bad URL',
+      isi_html: '<p>x</p>', gambar_url: 'javascript:alert(1)'
+    }, guru1.token), /tidak valid/);
+
+    const meta = env.call('apiCall', 'getSchoolMeta', {}, siswa1.token);
+    assert.ok(meta.nama_sekolah);
+
+    // Tambah sesi kedaluwarsa lalu bersihkan
+    env.call('insertRow', 'Sesi', {
+      token: 'OLD-TOK', user_id: admin.user.id, role: 'admin',
+      kadaluarsa: new Date(Date.now() - 3600 * 1000).toISOString()
+    }, 'SES');
+    const cln = env.call('apiCall', 'admin.cleanupSessions', {}, admin.token);
+    assert.ok(cln.deleted >= 1);
+  });
+
   console.log(`\nRingkasan Uji: ${passed} lulus, ${failed} gagal.`);
   if (failed > 0) process.exit(1);
 }
