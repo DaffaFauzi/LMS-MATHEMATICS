@@ -42,6 +42,9 @@ function run() {
     const res2 = env.call('setupDatabase');
     assert.strictEqual(res2.seededContent.bab, 0);
     assert.strictEqual(env.call('readSheet', 'Pengguna', true).length, 12);
+    const kelasList = env.call('readSheet', 'Kelas', true);
+    assert.strictEqual(kelasList.length, 1);
+    assert.strictEqual(kelasList[0].id, 'KLS-3A');
   });
 
   const admin = env.call('apiCall', 'login', { username: 'admin', password: 'admin123' });
@@ -134,6 +137,10 @@ function run() {
   });
 
   test('8. Koreksi manual guru + saran skor otomatis + cakupan kelas guru', () => {
+    const tempKelas = env.call('apiCall', 'admin.saveKelas', { nama_kelas: 'Kelas Uji Silang', deskripsi: 'Isolasi kelas' }, admin.token);
+    env.call('apiCall', 'admin.assignKelasMember', { siswa_id: siswa4.user.id, kelas_id: tempKelas.id }, admin.token);
+    global.__tempTestKelasId = tempKelas.id;
+
     const queue = env.call('apiCall', 'guru.getKoreksiQueue', {}, guru1.token);
     assert.strictEqual(queue.some(q => q.siswa_id === siswa1.user.id), true);
     assert.strictEqual(queue.some(q => q.siswa_id === siswa4.user.id), false);
@@ -196,6 +203,12 @@ function run() {
     const lb = env.call('apiCall', 'siswa.getLeaderboard', {}, siswa1.token);
     assert.strictEqual(lb.aktif, true);
     assert.ok(lb.entries.length >= 1);
+
+    // Kembalikan siswa4 ke KLS-3A dan hapus kelas uji sementara
+    env.call('apiCall', 'admin.assignKelasMember', { siswa_id: siswa4.user.id, kelas_id: 'KLS-3A' }, admin.token);
+    if (global.__tempTestKelasId) {
+      env.call('apiCall', 'admin.deleteKelas', { id: global.__tempTestKelasId }, admin.token);
+    }
   });
 
   test('10. Acak soal/pilihan, UTS disusun dari bank soal, dan validasi timer server', () => {
@@ -359,6 +372,31 @@ function run() {
     }, 'SES');
     const cln = env.call('apiCall', 'admin.cleanupSessions', {}, admin.token);
     assert.ok(cln.deleted >= 1);
+  });
+
+  test('15. Revisi menu per role, daftar seluruh anggota siswa, dan migrasi Kelas 3A tunggal', () => {
+    // 1. guru.getSiswaKelas mengembalikan allSiswa berisi seluruh siswa
+    const sk = env.call('apiCall', 'guru.getSiswaKelas', { kelasId: 'KLS-3A' }, guru1.token);
+    assert.ok(Array.isArray(sk.allSiswa));
+    assert.ok(sk.allSiswa.length >= 5);
+    const demoS = sk.allSiswa.filter(s => /^siswa[1-5]$/.test(s.username));
+    assert.strictEqual(demoS.length, 5);
+    assert.ok(demoS.every(s => s.kelas_id === 'KLS-3A'));
+
+    // 2. Pastikan setupDatabase / ensureOnlyClass3A memigrasikan KLS-3B lama ke KLS-3A
+    env.call('insertRow', 'Kelas', { id: 'KLS-3B', nama_kelas: 'Kelas 3B', deskripsi: 'Lama' });
+    const resMig = env.call('setupDatabase');
+    assert.strictEqual(resMig.ok, true);
+    const kelasAfter = env.call('readSheet', 'Kelas', true);
+    assert.strictEqual(kelasAfter.length, 1);
+    assert.strictEqual(kelasAfter[0].id, 'KLS-3A');
+
+    // 3. Pastikan markup menu revisi ter-render di HTML
+    const rendered = env.call('doGet', {}).getContent();
+    assert.ok(rendered.includes('latihan_soal'), 'Menu latihan_soal harus ada');
+    assert.ok(rendered.includes('admin_anggota'), 'Menu admin_anggota harus ada');
+    assert.ok(rendered.includes('loadSiswaLatihanSoal'), 'Fungsi loadSiswaLatihanSoal harus ada');
+    assert.ok(rendered.includes('loadAdminAnggota'), 'Fungsi loadAdminAnggota harus ada');
   });
 
   console.log(`\nRingkasan Uji: ${passed} lulus, ${failed} gagal.`);

@@ -26,7 +26,7 @@ Prasyarat: **Node.js** (v18+ disarankan; teruji pada v22.21.1) dan **Python 3** 
    ```powershell
    python tools/verify_seed.py
    ```
-2. **Jalankan suite uji otomatis (12 skenario):**
+2. **Jalankan suite uji otomatis (15 skenario):**
    ```powershell
    node dev/tests.js
    ```
@@ -75,6 +75,7 @@ Prasyarat: **Node.js** (v18+ disarankan; teruji pada v22.21.1) dan **Python 3** 
    - Jika muncul peringatan *"Google hasn't verified this app"*, klik **Advanced** → **Go to MathSmart LMS (unsafe)** → **Allow**.
 4. Tunggu eksekusi selesai (sekitar 5–15 detik). Di **Execution log**, akan tampil ID & URL Google Spreadsheet baru beserta jumlah data seed (`5 bab, 33 materi, 125 soal, 14 ujian`).
    - Database Spreadsheet dan folder Google Drive `MathSmart_Assets` otomatis terbuat dan ID-nya tersimpan di `ScriptProperties`.
+   - Jika Anda sudah pernah menjalankan versi sebelumnya dan melakukan `clasp push` pembaruan (termasuk penyatuan ke **Kelas 3A** saja), jalankan ulang `setupDatabase` sekali lagi agar data `Kelas 3B` lama otomatis dimigrasikan ke `Kelas 3A`.
 
 ### D. Deploy sebagai Web App
 1. Di editor Apps Script, klik **Deploy** → **New deployment**.
@@ -93,15 +94,15 @@ Prasyarat: **Node.js** (v18+ disarankan; teruji pada v22.21.1) dan **Python 3** 
 
 | Username | Password Awal | Peran | Cakupan & Catatan |
 |---|---|---|---|
-| `admin` | `admin123` | Admin | Akses penuh seluruh sekolah, akun, hak guru, sistem |
-| `guru1` | `guru123` | Guru | Kelas `3A`, Bab `1–3` (izin lengkap di kelas 3A) |
-| `guru2` | `guru123` | Guru | Kelas `3B`, Bab `1–5` (tanpa kelola siswa & pengumuman) |
-| `guru3` | `guru123` | Guru | Kelas `3A & 3B`, Bab `4–5` (materi, latihan, evaluasi, koreksi, rekap) |
-| `guru4` | `guru123` | Guru | Kelas `3A`, Bab `1–2` (hanya materi, tugas, pengumuman) |
-| `guru5` | `guru123` | Guru | Kelas `3B`, Bab `3–4` (hanya latihan, koreksi manual, rekap nilai) |
-| `guru6` | `guru123` | Guru | Kelas `3A & 3B`, Bab `1–5` (wali/pemantau: rekap, kelola siswa, pengumuman) |
+| `admin` | `admin123` | Admin | Akses penuh seluruh sekolah, daftar anggota siswa & guru, rekap, pengumuman, akun, hak guru, sistem |
+| `guru1` | `guru123` | Guru | Kelas `3A`, Bab `1–3` (izin lengkap di Kelas 3A) |
+| `guru2` | `guru123` | Guru | Kelas `3A`, Bab `1–5` (tanpa kelola siswa & pengumuman) |
+| `guru3` | `guru123` | Guru | Kelas `3A`, Bab `4–5` (materi, latihan soal, ujian, koreksi, rekap) |
+| `guru4` | `guru123` | Guru | Kelas `3A`, Bab `1–2` (hanya materi, latihan/tugas, pengumuman) |
+| `guru5` | `guru123` | Guru | Kelas `3A`, Bab `3–4` (hanya latihan soal, koreksi manual, rekap nilai) |
+| `guru6` | `guru123` | Guru | Kelas `3A`, Bab `1–5` (wali/pemantau: rekap, daftar anggota siswa, pengumuman) |
 | `siswa1` | `siswa123` | Siswa | Kelas `3A` (Alya Putri) |
 | `siswa2` | `siswa123` | Siswa | Kelas `3A` (Bima Pratama) |
 | `siswa3` | `siswa123` | Siswa | Kelas `3A` (Citra Lestari) |
-| `siswa4` | `siswa123` | Siswa | Kelas `3B` (Dito Saputra) |
-| `siswa5` | `siswa123` | Siswa | Kelas `3B` (Eka Ramadhani) |
+| `siswa4` | `siswa123` | Siswa | Kelas `3A` (Dito Saputra) |
+| `siswa5` | `siswa123` | Siswa | Kelas `3A` (Eka Ramadhani) |

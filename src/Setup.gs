@@ -42,12 +42,13 @@ function setupDatabase() {
   // 2. Buat folder Drive utama dan subfolder
   var driveInfo = ensureDriveFolders();
 
-  // 3. Seed Kelas
+  // 3. Seed Kelas (hanya Kelas 3A sesuai revisi terbaru)
   if (readSheet('Kelas', true).length === 0) {
     insertRowsBatch('Kelas', [
-      { id: 'KLS-3A', nama_kelas: 'Kelas 3A', deskripsi: 'Matematika Kelas III SD — Rombel A' },
-      { id: 'KLS-3B', nama_kelas: 'Kelas 3B', deskripsi: 'Matematika Kelas III SD — Rombel B' }
+      { id: 'KLS-3A', nama_kelas: 'Kelas 3A', deskripsi: 'Matematika Kelas III SD — Kelas 3A' }
     ], 'KLS');
+  } else {
+    ensureOnlyClass3A();
   }
 
   // 4. Seed Pengguna (admin, guru1-guru6, siswa1-siswa5) & AnggotaKelas & HakGuru
@@ -183,8 +184,8 @@ function seedDemoUsersAndPermissions() {
     { id: 'AK-1', kelas_id: 'KLS-3A', siswa_id: 'USR-SISWA1' },
     { id: 'AK-2', kelas_id: 'KLS-3A', siswa_id: 'USR-SISWA2' },
     { id: 'AK-3', kelas_id: 'KLS-3A', siswa_id: 'USR-SISWA3' },
-    { id: 'AK-4', kelas_id: 'KLS-3B', siswa_id: 'USR-SISWA4' },
-    { id: 'AK-5', kelas_id: 'KLS-3B', siswa_id: 'USR-SISWA5' }
+    { id: 'AK-4', kelas_id: 'KLS-3A', siswa_id: 'USR-SISWA4' },
+    { id: 'AK-5', kelas_id: 'KLS-3A', siswa_id: 'USR-SISWA5' }
   ], 'AK');
 
   function makeHak(id, guruId, kelasIds, babIds, izinMap) {
@@ -207,11 +208,11 @@ function seedDemoUsersAndPermissions() {
       materi: true, tugas: true, latihan: true, evaluasi_bab: true, uts_uas: true,
       koreksi_manual: true, rekap_nilai: true, kelola_siswa: true, pengumuman: true
     }),
-    makeHak('HG-2', 'USR-GURU2', ['KLS-3B'], [1, 2, 3, 4, 5], {
+    makeHak('HG-2', 'USR-GURU2', ['KLS-3A'], [1, 2, 3, 4, 5], {
       materi: true, tugas: true, latihan: true, evaluasi_bab: true, uts_uas: true,
       koreksi_manual: true, rekap_nilai: true, kelola_siswa: false, pengumuman: false
     }),
-    makeHak('HG-3', 'USR-GURU3', ['KLS-3A', 'KLS-3B'], [4, 5], {
+    makeHak('HG-3', 'USR-GURU3', ['KLS-3A'], [4, 5], {
       materi: true, tugas: false, latihan: true, evaluasi_bab: true, uts_uas: false,
       koreksi_manual: true, rekap_nilai: true, kelola_siswa: false, pengumuman: false
     }),
@@ -219,15 +220,50 @@ function seedDemoUsersAndPermissions() {
       materi: true, tugas: true, latihan: false, evaluasi_bab: false, uts_uas: false,
       koreksi_manual: false, rekap_nilai: false, kelola_siswa: false, pengumuman: true
     }),
-    makeHak('HG-5', 'USR-GURU5', ['KLS-3B'], [3, 4], {
+    makeHak('HG-5', 'USR-GURU5', ['KLS-3A'], [3, 4], {
       materi: false, tugas: false, latihan: true, evaluasi_bab: false, uts_uas: false,
       koreksi_manual: true, rekap_nilai: true, kelola_siswa: false, pengumuman: false
     }),
-    makeHak('HG-6', 'USR-GURU6', ['KLS-3A', 'KLS-3B'], [1, 2, 3, 4, 5], {
+    makeHak('HG-6', 'USR-GURU6', ['KLS-3A'], [1, 2, 3, 4, 5], {
       materi: false, tugas: false, latihan: false, evaluasi_bab: false, uts_uas: false,
       koreksi_manual: false, rekap_nilai: true, kelola_siswa: true, pengumuman: true
     })
   ], 'HG');
+}
+
+function ensureOnlyClass3A() {
+  var klsRows = readSheet('Kelas', true);
+  var has3A = klsRows.some(function (k) { return k.id === 'KLS-3A'; });
+  if (!has3A) {
+    insertRow('Kelas', { id: 'KLS-3A', nama_kelas: 'Kelas 3A', deskripsi: 'Matematika Kelas III SD — Kelas 3A' }, 'KLS');
+  }
+  var has3B = klsRows.some(function (k) { return k.id === 'KLS-3B'; });
+  if (has3B) {
+    deleteRowById('Kelas', 'KLS-3B');
+    readSheet('AnggotaKelas', true).forEach(function (ak) {
+      if (ak.kelas_id === 'KLS-3B') updateRowById('AnggotaKelas', ak.id, { kelas_id: 'KLS-3A' });
+    });
+    readSheet('HakGuru', true).forEach(function (hg) {
+      var kids = safeJsonParse(hg.kelas_ids, []);
+      if (kids.indexOf('KLS-3B') >= 0) {
+        var next = kids.filter(function (x) { return x !== 'KLS-3B'; });
+        if (next.indexOf('KLS-3A') < 0) next.push('KLS-3A');
+        updateRowById('HakGuru', hg.id, { kelas_ids: JSON.stringify(next) });
+      }
+    });
+    readSheet('Materi', true).forEach(function (m) {
+      if (m.kelas_id === 'KLS-3B') updateRowById('Materi', m.id, { kelas_id: 'KLS-3A' });
+    });
+    readSheet('Tugas', true).forEach(function (t) {
+      if (t.kelas_id === 'KLS-3B') updateRowById('Tugas', t.id, { kelas_id: 'KLS-3A' });
+    });
+    readSheet('Ujian', true).forEach(function (u) {
+      if (u.kelas_id === 'KLS-3B') updateRowById('Ujian', u.id, { kelas_id: 'KLS-3A' });
+    });
+    readSheet('Pengumuman', true).forEach(function (p) {
+      if (p.kelas_id === 'KLS-3B') updateRowById('Pengumuman', p.id, { kelas_id: 'KLS-3A' });
+    });
+  }
 }
 
 function seedCurriculumContent() {

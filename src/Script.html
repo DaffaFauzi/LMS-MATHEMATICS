@@ -710,8 +710,9 @@
     if (view === 'dashboard') loadSiswaDashboard();
     else if (view === 'materi') loadSiswaMateri(param);
     else if (view === 'materiDetail') loadSiswaMateriDetail(param);
-    else if (view === 'tugas') loadSiswaTugas();
-    else if (view === 'ujian') loadSiswaUjian(param || '');
+    else if (view === 'latihan_soal') loadSiswaLatihanSoal();
+    else if (view === 'tugas') loadSiswaLatihanSoal();
+    else if (view === 'ujian') loadSiswaUjian();
     else if (view === 'nilai') loadSiswaNilai();
     else if (view === 'pengumuman') loadSiswaPengumuman();
     else if (view === 'profil') main.innerHTML = renderProfileHtml();
@@ -730,6 +731,7 @@
           '<p style="margin:0 0 10px;">' + t('s_greet_sub', { done: d.materiSelesai, total: d.totalMateri, poin: d.user.poin, level: d.user.level }) + '</p>' +
           '<div class="flex flex-wrap gap-1">' +
             '<button class="btn" onclick="openSiswaView(\'materi\')">' + esc(t('s_btn_learn')) + '</button>' +
+            '<button class="btn btn-success" onclick="openSiswaView(\'latihan_soal\')">' + esc(t('s_btn_latihan')) + '</button>' +
             '<button class="btn btn-accent" onclick="openSiswaView(\'ujian\')">' + esc(t('s_btn_exam')) + '</button>' +
           '</div>' +
         '</div>' +
@@ -746,28 +748,35 @@
       });
       html += '</div>';
 
+      var lat25 = (d.latihanSoalList || []).filter(function (u) { return u.kategori === 'evaluasi_bab'; });
+      var utsUas = d.utsUasList || [];
+
       html += '<div class="grid grid-2">';
-      html += '<div class="card"><h3>' + esc(t('s_pending_tasks')) + '</h3>';
-      if (!d.tugasPending.length) {
-        html += '<p class="muted">' + esc(t('s_all_tasks_done')) + '</p>';
+      html += '<div class="card"><h3>' + esc(t('s_latihan_25_title')) + '</h3>';
+      if (!lat25.length) {
+        html += '<p class="muted">' + esc(t('s_no_ujian_cat')) + '</p>';
       } else {
-        d.tugasPending.forEach(function (tg) {
-          html += '<div class="card-soft mb-1 flex justify-between items-center">' +
-            '<div><strong>' + esc(tg.judul) + '</strong><div class="small muted">' + esc(t('s_due', { date: tg.tenggat || '-' })) + '</div></div>' +
-            '<button class="btn btn-sm" onclick="openSiswaView(\'tugas\')">' + esc(t('s_do_now')) + '</button>' +
+        lat25.slice(0, 5).forEach(function (u) {
+          html += '<div class="card-soft mb-1 flex justify-between items-center gap-1">' +
+            '<div><span class="pill small">' + esc(t('bab_n', { n: u.bab_no })) + '</span> <strong>' + esc(u.judul) + '</strong><div class="small muted">' + u.jumlah_soal + ' ' + esc(t('th_questions')) + '</div></div>' +
+            (u.bisa_kerjakan
+              ? '<button class="btn btn-sm" onclick="startSiswaUjian(\'' + esc(u.id) + '\')">' + esc(t('s_do_now')) + '</button>'
+              : '<button class="btn btn-sm btn-outline" onclick="openSiswaView(\'latihan_soal\')">' + esc(t('btn_view')) + '</button>') +
           '</div>';
         });
       }
       html += '</div>';
 
       html += '<div class="card"><h3>' + esc(t('s_ready_exams')) + '</h3>';
-      if (!d.ujianTersedia.length) {
+      if (!utsUas.length) {
         html += '<p class="muted">' + esc(t('s_no_exams')) + '</p>';
       } else {
-        d.ujianTersedia.slice(0, 3).forEach(function (u) {
-          html += '<div class="card-soft mb-1 flex justify-between items-center">' +
+        utsUas.forEach(function (u) {
+          html += '<div class="card-soft mb-1 flex justify-between items-center gap-1">' +
             '<div><span class="pill small">' + esc(kategoriLabel(u.kategori)) + '</span> <strong>' + esc(u.judul) + '</strong></div>' +
-            '<button class="btn btn-sm btn-success" onclick="startSiswaUjian(\'' + esc(u.id) + '\')">' + esc(t('s_start')) + '</button>' +
+            (u.bisa_kerjakan
+              ? '<button class="btn btn-sm btn-success" onclick="startSiswaUjian(\'' + esc(u.id) + '\')">' + esc(t('s_start')) + '</button>'
+              : '<button class="btn btn-sm btn-outline" onclick="openSiswaView(\'ujian\')">' + esc(t('btn_view')) + '</button>') +
           '</div>';
         });
       }
@@ -945,58 +954,63 @@
     });
   }
 
-  function loadSiswaUjian(katFilter) {
-    APP.activeSiswaParam = katFilter || '';
-    gasCall('siswa.getUjianList', { kategori: katFilter }).then(function (list) {
-      var tabs = [
-        { k: '', label: t('s_tab_all') },
-        { k: 'latihan_all', label: t('s_tab_latihan_eval') },
-        { k: 'uts_uas', label: t('s_tab_uts_uas') }
-      ];
-      var html = '<h2 class="mb-1">' + esc(t('s_ujian_title')) + '</h2>' +
-        '<div class="flex flex-wrap gap-1 mb-2">' +
-        tabs.map(function (tb) {
-          return '<button class="btn btn-sm ' + (katFilter === tb.k ? '' : 'btn-outline') + '" onclick="loadSiswaUjian(\'' + tb.k + '\')">' + esc(tb.label) + '</button>';
-        }).join('') +
-        '</div>';
+  function renderSiswaAssessmentCards(list, emptyText) {
+    if (!list.length) {
+      return '<div class="card"><p class="muted">' + esc(emptyText || t('s_no_ujian_cat')) + '</p></div>';
+    }
+    var html = '<div class="grid grid-2">';
+    list.forEach(function (u) {
+      var rc = u.rincian_soal || { pg: 0, isian_singkat: 0, essay: 0 };
+      html += '<div class="card">' +
+        '<div class="flex justify-between items-center mb-1">' +
+          '<span class="pill">' + esc(kategoriLabel(u.kategori)) + '</span>' +
+          '<span class="small muted">' + esc(t('s_soal_count_dur', { count: u.jumlah_soal, dur: u.durasi_menit })) + '</span>' +
+        '</div>' +
+        '<h3>' + esc(u.judul) + '</h3>' +
+        '<div class="small muted">' + esc(t('s_bab_attempts', { bab: u.bab_no, used: u.jumlah_percobaan, max: u.maks_percobaan })) + '</div>' +
+        '<div class="small muted mb-2">' + esc(t('s_soal_breakdown', { pg: rc.pg, isian: rc.isian_singkat, essay: rc.essay })) + '</div>';
 
-      if (!list.length) {
-        html += '<div class="card"><p class="muted">' + esc(t('s_no_ujian_cat')) + '</p></div>';
+      if (u.bisa_kerjakan) {
+        html += '<button class="btn btn-lg ' + (u.percobaan_berjalan_id ? 'btn-accent' : '') + '" onclick="startSiswaUjian(\'' + esc(u.id) + '\')">' +
+          esc(u.percobaan_berjalan_id ? t('s_resume_exam') : t('s_start_exam')) + '</button>';
       } else {
-        html += '<div class="grid grid-2">';
-        list.forEach(function (u) {
-          var rc = u.rincian_soal || { pg: 0, isian_singkat: 0, essay: 0 };
-          html += '<div class="card">' +
-            '<div class="flex justify-between items-center mb-1">' +
-              '<span class="pill">' + esc(kategoriLabel(u.kategori)) + '</span>' +
-              '<span class="small muted">' + esc(t('s_soal_count_dur', { count: u.jumlah_soal, dur: u.durasi_menit })) + '</span>' +
-            '</div>' +
-            '<h3>' + esc(u.judul) + '</h3>' +
-            '<div class="small muted">' + esc(t('s_bab_attempts', { bab: u.bab_no, used: u.jumlah_percobaan, max: u.maks_percobaan })) + '</div>' +
-            '<div class="small muted mb-2">' + esc(t('s_soal_breakdown', { pg: rc.pg, isian: rc.isian_singkat, essay: rc.essay })) + '</div>';
+        html += '<span class="pill pill-muted">' + esc(t('s_limit_reached')) + '</span>';
+      }
 
-          if (u.bisa_kerjakan) {
-            html += '<button class="btn btn-lg ' + (u.percobaan_berjalan_id ? 'btn-accent' : '') + '" onclick="startSiswaUjian(\'' + esc(u.id) + '\')">' +
-              esc(u.percobaan_berjalan_id ? t('s_resume_exam') : t('s_start_exam')) + '</button>';
-          } else {
-            html += '<span class="pill pill-muted">' + esc(t('s_limit_reached')) + '</span>';
-          }
-
-          if (u.riwayat && u.riwayat.length) {
-            html += '<div class="mt-2 card-soft"><strong>' + esc(t('s_your_history')) + '</strong>';
-            u.riwayat.forEach(function (r) {
-              if (r.status === 'berjalan') return;
-              html += '<div class="flex justify-between items-center mt-1 small">' +
-                '<span>' + (r.status === 'menunggu_koreksi' ? esc(t('s_waiting_grade', { skor: r.skor_otomatis })) : t('s_score_label', { nilai: r.nilai_akhir })) + '</span>' +
-                '<button class="btn btn-sm btn-outline" onclick="openSiswaAttemptResult(\'' + esc(r.id) + '\')">' + esc(t('s_detail')) + '</button>' +
-              '</div>';
-            });
-            html += '</div>';
-          }
-          html += '</div>';
+      if (u.riwayat && u.riwayat.length) {
+        html += '<div class="mt-2 card-soft"><strong>' + esc(t('s_your_history')) + '</strong>';
+        u.riwayat.forEach(function (r) {
+          if (r.status === 'berjalan') return;
+          html += '<div class="flex justify-between items-center mt-1 small">' +
+            '<span>' + (r.status === 'menunggu_koreksi' ? esc(t('s_waiting_grade', { skor: r.skor_otomatis })) : t('s_score_label', { nilai: r.nilai_akhir })) + '</span>' +
+            '<button class="btn btn-sm btn-outline" onclick="openSiswaAttemptResult(\'' + esc(r.id) + '\')">' + esc(t('s_detail')) + '</button>' +
+          '</div>';
         });
         html += '</div>';
       }
+      html += '</div>';
+    });
+    html += '</div>';
+    return html;
+  }
+
+  function loadSiswaLatihanSoal() {
+    document.getElementById('siswaMain').innerHTML = renderSkeletonHtml(4);
+    gasCall('siswa.getUjianList', { kategori: 'evaluasi_bab' }, { silent: true }).then(function (list) {
+      var sorted = list.slice().sort(function (a, b) { return Number(a.bab_no || 0) - Number(b.bab_no || 0); });
+      var html = '<h2 class="mb-1">' + esc(t('s_latihan_title')) + '</h2>' +
+        '<p class="muted mb-2">' + esc(t('s_latihan_sub')) + '</p>' +
+        renderSiswaAssessmentCards(sorted, t('s_no_ujian_cat'));
+      document.getElementById('siswaMain').innerHTML = html;
+    });
+  }
+
+  function loadSiswaUjian() {
+    document.getElementById('siswaMain').innerHTML = renderSkeletonHtml(2);
+    gasCall('siswa.getUjianList', { kategori: 'uts_uas' }, { silent: true }).then(function (list) {
+      var html = '<h2 class="mb-1">' + esc(t('s_ujian_title')) + '</h2>' +
+        '<p class="muted mb-2">' + esc(t('s_ujian_sub')) + '</p>' +
+        renderSiswaAssessmentCards(list, t('s_no_exams'));
       document.getElementById('siswaMain').innerHTML = html;
     });
   }
@@ -1246,7 +1260,8 @@
   function openSiswaAttemptResult(percobaanId) {
     gasCall('siswa.getAttemptResult', { percobaanId: percobaanId }).then(function (res) {
       var p = res.percobaan;
-      var html = '<button class="btn btn-outline btn-sm mb-2" onclick="openSiswaView(\'ujian\')">' + esc(t('s_back_ujian_list')) + '</button>';
+      var backView = (res.ujian && (res.ujian.kategori === 'uts' || res.ujian.kategori === 'uas')) ? 'ujian' : 'latihan_soal';
+      var html = '<button class="btn btn-outline btn-sm mb-2" onclick="openSiswaView(\'' + backView + '\')">' + esc(t('s_back_ujian_list')) + '</button>';
       html += '<div class="card mb-2">' +
         '<h2>' + esc(res.ujian ? res.ujian.judul : t('s_result_default')) + '</h2>' +
         '<div class="grid grid-3 mt-1">' +
@@ -1416,11 +1431,17 @@
   }
 
   function buildStaffSidebar() {
-    var items = [
+    var isAdmin = APP.user && APP.user.role === 'admin';
+    var items = isAdmin ? [
+      { id: 'dashboard', icon: 'ic-home', label: t('nav_st_dashboard'), show: true },
+      { id: 'rekap', icon: 'ic-chart', label: t('nav_st_rekap'), show: true },
+      { id: 'admin_anggota', icon: 'ic-users', label: t('nav_st_anggota_all'), show: true },
+      { id: 'pengumuman', icon: 'ic-megaphone', label: t('nav_st_pengumuman'), show: true }
+    ] : [
       { id: 'dashboard', icon: 'ic-home', label: t('nav_st_dashboard'), show: true },
       { id: 'materi', icon: 'ic-book', label: t('nav_st_materi'), show: hasStaffPerm('materi') },
-      { id: 'tugas', icon: 'ic-clipboard', label: t('nav_st_tugas'), show: hasStaffPerm('tugas') },
-      { id: 'ujian', icon: 'ic-target', label: t('nav_st_ujian'), show: hasStaffPerm('latihan') || hasStaffPerm('evaluasi_bab') || hasStaffPerm('uts_uas') },
+      { id: 'latihan_soal', icon: 'ic-clipboard', label: t('nav_st_latihan_soal'), show: hasStaffPerm('latihan') || hasStaffPerm('evaluasi_bab') || hasStaffPerm('tugas') },
+      { id: 'ujian', icon: 'ic-target', label: t('nav_st_ujian'), show: hasStaffPerm('uts_uas') },
       { id: 'koreksi', icon: 'ic-edit', label: t('nav_st_koreksi'), show: hasStaffPerm('koreksi_manual') },
       { id: 'rekap', icon: 'ic-chart', label: t('nav_st_rekap'), show: hasStaffPerm('rekap_nilai') },
       { id: 'siswa_kelas', icon: 'ic-grad', label: t('nav_st_siswa'), show: hasStaffPerm('kelola_siswa') },
@@ -1433,11 +1454,10 @@
       html += '<button class="nav-item" data-stview="' + it.id + '" onclick="openStaffView(\'' + it.id + '\')">' + navSvg(it.icon) + '<span>' + esc(it.label) + '</span></button>';
     });
 
-    if (APP.user.role === 'admin') {
+    if (isAdmin) {
       html += '<div class="nav-section">' + esc(t('nav_sec_admin')) + '</div>' +
-        '<button class="nav-item" data-stview="admin_akun" onclick="openStaffView(\'admin_akun\')">' + navSvg('ic-users') + '<span>' + esc(t('nav_ad_akun')) + '</span></button>' +
+        '<button class="nav-item" data-stview="admin_akun" onclick="openStaffView(\'admin_akun\')">' + navSvg('ic-user') + '<span>' + esc(t('nav_ad_akun')) + '</span></button>' +
         '<button class="nav-item" data-stview="admin_hak" onclick="openStaffView(\'admin_hak\')">' + navSvg('ic-shield') + '<span>' + esc(t('nav_ad_hak')) + '</span></button>' +
-        '<button class="nav-item" data-stview="admin_kelas" onclick="openStaffView(\'admin_kelas\')">' + navSvg('ic-school') + '<span>' + esc(t('nav_ad_kelas')) + '</span></button>' +
         '<button class="nav-item" data-stview="admin_sistem" onclick="openStaffView(\'admin_sistem\')">' + navSvg('ic-settings') + '<span>' + esc(t('nav_ad_sistem')) + '</span></button>';
     }
     document.getElementById('staffNav').innerHTML = html;
@@ -1463,16 +1483,18 @@
 
     if (view === 'dashboard') loadStaffDashboard();
     else if (view === 'materi') loadGuruMateri(param);
-    else if (view === 'tugas') loadGuruTugas();
+    else if (view === 'latihan_soal') loadGuruLatihanSoal(param);
+    else if (view === 'tugas') loadGuruLatihanSoal(param);
     else if (view === 'ujian') loadGuruUjian(param);
     else if (view === 'koreksi') loadGuruKoreksi(param);
     else if (view === 'rekap') loadGuruRekap(param);
     else if (view === 'siswa_kelas') loadGuruSiswaKelas(param);
     else if (view === 'pengumuman') loadGuruPengumuman();
     else if (view === 'profil') main.innerHTML = renderProfileHtml();
+    else if (view === 'admin_anggota') loadAdminAnggota();
     else if (view === 'admin_akun') loadAdminAkun();
     else if (view === 'admin_hak') loadAdminHakGuru();
-    else if (view === 'admin_kelas') loadAdminKelas();
+    else if (view === 'admin_kelas') loadAdminAnggota();
     else if (view === 'admin_sistem') loadAdminSistem();
   }
 
@@ -1488,14 +1510,15 @@
       var html = '<div class="card mb-2"><div class="flex justify-between items-center flex-wrap gap-1">' +
         '<div><h3>' + esc(t('st_welcome', { name: APP.user.nama })) + '</h3><div class="muted small">' + esc(scopeText) + '</div></div>' +
         '<div class="flex gap-1">' +
-          (hasStaffPerm('koreksi_manual') ? '<button class="btn btn-sm" onclick="openStaffView(\'koreksi\')">' + esc(t('st_btn_koreksi', { n: s.ujianMenungguKoreksi })) + '</button>' : '') +
+          (APP.user.role === 'guru' && hasStaffPerm('koreksi_manual') ? '<button class="btn btn-sm" onclick="openStaffView(\'koreksi\')">' + esc(t('st_btn_koreksi', { n: s.ujianMenungguKoreksi })) + '</button>' : '') +
           (hasStaffPerm('rekap_nilai') ? '<button class="btn btn-sm btn-outline" onclick="openStaffView(\'rekap\')">' + esc(t('st_btn_rekap')) + '</button>' : '') +
+          (APP.user.role === 'admin' ? '<button class="btn btn-sm" onclick="openStaffView(\'admin_anggota\')">' + esc(t('nav_st_anggota_all')) + '</button>' : '') +
         '</div>' +
       '</div></div>';
 
       html += '<div class="grid grid-3 mb-2">' +
         '<div class="card"><div class="muted small">' + esc(t('st_stat_students')) + '</div><div style="font-size:1.8em;font-weight:800;">' + s.totalSiswa + '</div></div>' +
-        '<div class="card"><div class="muted small">' + esc(t('st_stat_mat_task')) + '</div><div style="font-size:1.8em;font-weight:800;">' + s.totalMateri + ' / ' + s.totalTugas + '</div><div class="small muted">' + esc(t('st_stat_wait_grade', { n: s.tugasMenungguNilai })) + '</div></div>' +
+        '<div class="card"><div class="muted small">' + esc(t('st_stat_mat_task')) + '</div><div style="font-size:1.8em;font-weight:800;">' + s.totalMateri + '</div><div class="small muted">' + esc(t('st_stat_wait_grade', { n: (d.babs || []).length })) + '</div></div>' +
         '<div class="card"><div class="muted small">' + esc(t('st_stat_exam_corr')) + '</div><div style="font-size:1.8em;font-weight:800;">' + s.totalUjian + ' / <span style="color:var(--accent);">' + s.ujianMenungguKoreksi + '</span></div></div>' +
       '</div>';
 
@@ -1813,28 +1836,55 @@
     });
   }
 
-  // --- Guru: Bank Soal (Cari/Filter/Paginasi + Galeri SVG) & Ujian (+ Duplikat) ---
+  // --- Guru: Latihan Soal (25 Soal/Bab) & Ujian (Hanya UTS & UAS) ---
+  function loadGuruLatihanSoal(tab) {
+    tab = tab || 'latihan';
+    APP._staffExamContext = 'latihan_soal';
+    APP.activeStaffParam = tab;
+    var html = '<div class="flex gap-1 mb-2">' +
+      '<button class="btn btn-sm ' + (tab === 'latihan' ? '' : 'btn-outline') + '" onclick="loadGuruLatihanSoal(\'latihan\')">' + esc(t('tab_latihan_25')) + '</button>' +
+      '<button class="btn btn-sm ' + (tab === 'bank' ? '' : 'btn-outline') + '" onclick="loadGuruLatihanSoal(\'bank\')">' + esc(t('tab_latihan_bank')) + '</button>' +
+    '</div><div id="guruUjianBody"></div>';
+    document.getElementById('staffMain').innerHTML = html;
+    if (tab === 'latihan') renderGuruAssessmentTable('latihan_soal');
+    else renderGuruBankSoal();
+  }
+
   function loadGuruUjian(tab) {
     tab = tab || 'ujian';
+    APP._staffExamContext = 'ujian';
     APP.activeStaffParam = tab;
     var html = '<div class="flex gap-1 mb-2">' +
       '<button class="btn btn-sm ' + (tab === 'ujian' ? '' : 'btn-outline') + '" onclick="loadGuruUjian(\'ujian\')">' + esc(t('tab_exam_compose')) + '</button>' +
       '<button class="btn btn-sm ' + (tab === 'bank' ? '' : 'btn-outline') + '" onclick="loadGuruUjian(\'bank\')">' + esc(t('tab_question_bank')) + '</button>' +
     '</div><div id="guruUjianBody"></div>';
     document.getElementById('staffMain').innerHTML = html;
-    if (tab === 'ujian') renderGuruUjianList();
+    if (tab === 'ujian') renderGuruAssessmentTable('ujian');
     else renderGuruBankSoal();
   }
 
   function renderGuruUjianList() {
+    renderGuruAssessmentTable(APP._staffExamContext || 'ujian');
+  }
+
+  function renderGuruAssessmentTable(mode) {
     gasCall('guru.getUjianList', {}).then(function (list) {
-      var html = '<div class="flex justify-between items-center mb-2"><h3>' + esc(t('st_exam_list_title')) + '</h3>' +
-        '<button class="btn btn-sm" onclick="openUjianEditor()">' + esc(t('st_add_exam')) + '</button></div>' +
+      var isLatihanMode = mode === 'latihan_soal';
+      var filtered = list.filter(function (u) {
+        if (isLatihanMode) return u.kategori === 'evaluasi_bab' || u.kategori === 'latihan';
+        return u.kategori === 'uts' || u.kategori === 'uas';
+      });
+      var title = isLatihanMode ? t('st_latihan_list_title') : t('st_exam_list_title');
+      var addBtn = isLatihanMode ? t('st_add_latihan') : t('st_add_exam');
+
+      var html = '<div class="flex justify-between items-center flex-wrap gap-1 mb-2"><h3>' + esc(title) + '</h3>' +
+        '<button class="btn btn-sm" onclick="openUjianEditor(null,\'' + esc(mode) + '\')">' + esc(addBtn) + '</button></div>' +
         '<div class="card"><div class="ms-table-wrap"><table class="ms-table"><thead><tr><th>' + esc(t('th_title')) + '</th><th>' + esc(t('th_category')) + '</th><th>' + esc(t('th_bab')) + '</th><th>' + esc(t('th_class')) + '</th><th>' + esc(t('th_questions')) + '</th><th>' + esc(t('th_duration')) + '</th><th>' + esc(t('th_status')) + '</th><th>' + esc(t('th_action')) + '</th></tr></thead><tbody>';
-      list.forEach(function (u) {
+      filtered.forEach(function (u) {
         var stLbl = u.status === 'aktif' ? t('opt_active') : t('opt_draft');
-        html += '<tr><td><strong>' + esc(u.judul) + '</strong></td><td><span class="pill">' + esc(kategoriLabel(u.kategori)) + '</span></td><td>' + esc(t('bab_n', { n: u.bab_no })) + '</td><td>' + esc(u.kelas_id) + '</td><td>' + u.jumlah_soal + '</td><td>' + u.durasi_menit + ' m</td><td>' + esc(stLbl) + '</td>' +
-          '<td class="flex flex-wrap gap-1"><button class="btn btn-sm btn-outline" onclick="openUjianEditor(\'' + esc(u.id) + '\')">' + esc(t('btn_edit_pick')) + '</button>' +
+        var rc = u.rincian_soal || { pg: 0, isian_singkat: 0, essay: 0 };
+        html += '<tr><td><strong>' + esc(u.judul) + '</strong><div class="small muted">' + esc(t('s_soal_breakdown', { pg: rc.pg, isian: rc.isian_singkat, essay: rc.essay })) + '</div></td><td><span class="pill">' + esc(kategoriLabel(u.kategori)) + '</span></td><td>' + esc(t('bab_n', { n: u.bab_no })) + '</td><td>' + esc(u.kelas_id) + '</td><td>' + u.jumlah_soal + '</td><td>' + u.durasi_menit + ' m</td><td>' + esc(stLbl) + '</td>' +
+          '<td class="flex flex-wrap gap-1"><button class="btn btn-sm btn-outline" onclick="openUjianEditor(\'' + esc(u.id) + '\',\'' + esc(mode) + '\')">' + esc(t('btn_edit_pick')) + '</button>' +
           '<button class="btn btn-sm btn-outline" onclick="duplicateGuruUjian(\'' + esc(u.id) + '\')">' + esc(t('btn_duplicate')) + '</button>' +
           '<button class="btn btn-sm btn-danger" onclick="deleteGuruUjian(\'' + esc(u.id) + '\')">' + esc(t('btn_delete')) + '</button></td></tr>';
       });
@@ -1850,13 +1900,16 @@
     });
   }
 
-  function openUjianEditor(ujianId) {
+  function openUjianEditor(ujianId, mode) {
+    mode = mode || APP._staffExamContext || 'ujian';
+    var isLatihanMode = mode === 'latihan_soal';
     var reqs = [gasCall('guru.getSoalBank', {})];
     if (ujianId) reqs.push(gasCall('guru.getUjianDetail', { ujianId: ujianId }));
     Promise.all(reqs).then(function (res) {
       var bank = res[0];
+      var defaultKat = isLatihanMode ? (hasStaffPerm('evaluasi_bab') ? 'evaluasi_bab' : 'latihan') : 'uts';
       var det = res[1] || {
-        ujian: { kategori: hasStaffPerm('latihan') ? 'latihan' : (hasStaffPerm('evaluasi_bab') ? 'evaluasi_bab' : 'uts'), bab_no: (APP.permissions.bab_ids[0] || 1) + '', kelas_id: (APP.kelasList[0] ? APP.kelasList[0].id : '*'), judul: '', durasi_menit: 30, acak_soal: false, acak_pilihan: false, maks_percobaan: 1, tampilkan_pembahasan: true, status: 'aktif', buka: '', tutup: '' },
+        ujian: { kategori: defaultKat, bab_no: (APP.permissions.bab_ids[0] || 1) + '', kelas_id: (APP.kelasList[0] ? APP.kelasList[0].id : '*'), judul: '', durasi_menit: 30, acak_soal: false, acak_pilihan: false, maks_percobaan: 1, tampilkan_pembahasan: true, status: 'aktif', buka: '', tutup: '' },
         soalIds: []
       };
       var u = det.ujian;
@@ -1864,11 +1917,14 @@
       (det.soalIds || []).forEach(function (id) { selectedSet[id] = true; });
 
       var katOpts = [];
-      if (hasStaffPerm('latihan')) katOpts.push('<option value="latihan" ' + (u.kategori === 'latihan' ? 'selected' : '') + '>' + esc(t('cat_latihan')) + '</option>');
-      if (hasStaffPerm('evaluasi_bab')) katOpts.push('<option value="evaluasi_bab" ' + (u.kategori === 'evaluasi_bab' ? 'selected' : '') + '>' + esc(t('cat_evaluasi_bab')) + '</option>');
-      if (hasStaffPerm('uts_uas')) {
-        katOpts.push('<option value="uts" ' + (u.kategori === 'uts' ? 'selected' : '') + '>' + esc(t('cat_uts')) + '</option>');
-        katOpts.push('<option value="uas" ' + (u.kategori === 'uas' ? 'selected' : '') + '>' + esc(t('cat_uas')) + '</option>');
+      if (isLatihanMode) {
+        if (hasStaffPerm('evaluasi_bab')) katOpts.push('<option value="evaluasi_bab" ' + (u.kategori === 'evaluasi_bab' ? 'selected' : '') + '>' + esc(t('cat_evaluasi_bab')) + '</option>');
+        if (hasStaffPerm('latihan')) katOpts.push('<option value="latihan" ' + (u.kategori === 'latihan' ? 'selected' : '') + '>' + esc(t('cat_latihan')) + '</option>');
+      } else {
+        if (hasStaffPerm('uts_uas')) {
+          katOpts.push('<option value="uts" ' + (u.kategori === 'uts' ? 'selected' : '') + '>' + esc(t('cat_uts')) + '</option>');
+          katOpts.push('<option value="uas" ' + (u.kategori === 'uas' ? 'selected' : '') + '>' + esc(t('cat_uas')) + '</option>');
+        }
       }
 
       var html = '<div class="card">' +
@@ -2290,29 +2346,25 @@
     a.click();
   }
 
-  // --- Guru: Kelola Siswa Kelas & Pengumuman ---
+  // --- Guru: Daftar Anggota Seluruh Siswa & Pengumuman ---
   function loadGuruSiswaKelas(kelasId) {
     APP.activeStaffParam = kelasId || '';
     gasCall('guru.getSiswaKelas', { kelasId: kelasId || '' }).then(function (d) {
+      var allSiswa = d.allSiswa || d.anggota || [];
       var html = '<div class="card mb-2"><div class="flex justify-between items-center flex-wrap gap-1 mb-2">' +
-        '<h3>' + esc(t('st_class_members')) + '</h3>' +
-        '<select class="form-control" style="width:auto;" onchange="loadGuruSiswaKelas(this.value)">' +
-        d.kelasList.map(function (k) { return '<option value="' + esc(k.id) + '" ' + (d.selectedKelasId === k.id ? 'selected' : '') + '>' + esc(kelasLabel(k)) + '</option>'; }).join('') +
-        '</select></div>' +
-        '<div class="ms-table-wrap"><table class="ms-table"><thead><tr><th>' + esc(t('th_name')) + '</th><th>' + esc(t('login_username')) + '</th><th>' + esc(t('profile_pts_level')) + '</th><th>' + esc(t('th_action')) + '</th></tr></thead><tbody>';
-      d.anggota.forEach(function (s) {
-        html += '<tr><td><strong>' + esc(s.nama) + '</strong></td><td><code>' + esc(s.username) + '</code></td><td>' + s.poin + ' / Lv ' + s.level + '</td>' +
-          '<td><button class="btn btn-sm btn-danger" onclick="manageSiswaKelas(\'' + esc(d.selectedKelasId) + '\',\'' + esc(s.id) + '\',\'remove\')">' + esc(t('btn_remove')) + '</button></td></tr>';
+        '<h3>' + esc(t('st_all_students_title')) + ' (' + allSiswa.length + ')</h3>' +
+        '<span class="pill">' + esc(kelasLabel(d.kelasList[0] || 'Kelas 3A')) + '</span></div>' +
+        '<div class="ms-table-wrap"><table class="ms-table"><thead><tr><th>' + esc(t('th_name')) + '</th><th>' + esc(t('login_username')) + '</th><th>' + esc(t('th_class')) + '</th><th>' + esc(t('profile_pts_level')) + '</th><th>' + esc(t('th_status')) + '</th><th>' + esc(t('th_action')) + '</th></tr></thead><tbody>';
+      allSiswa.forEach(function (s) {
+        var inTarget = s.kelas_id === d.selectedKelasId;
+        html += '<tr><td><strong>' + esc(s.nama) + '</strong></td><td><code>' + esc(s.username) + '</code></td><td>' + esc(kelasLabel(s.nama_kelas || s.kelas_id || '-')) + '</td><td>' + s.poin + ' / Lv ' + s.level + '</td>' +
+          '<td>' + (s.aktif ? '<span class="pill pill-success">' + esc(t('ad_active')) + '</span>' : '<span class="pill pill-danger">' + esc(t('ad_inactive')) + '</span>') + '</td>' +
+          '<td>' + (inTarget
+            ? '<button class="btn btn-sm btn-danger" onclick="manageSiswaKelas(\'' + esc(d.selectedKelasId) + '\',\'' + esc(s.id) + '\',\'remove\')">' + esc(t('btn_remove')) + '</button>'
+            : '<button class="btn btn-sm btn-outline" onclick="manageSiswaKelas(\'' + esc(d.selectedKelasId) + '\',\'' + esc(s.id) + '\',\'add\')">+ ' + esc(kelasLabel(d.kelasList[0] || '3A')) + '</button>') +
+          '</td></tr>';
       });
       html += '</tbody></table></div></div>';
-
-      if (d.tanpaKelas.length) {
-        html += '<div class="card"><h4>' + esc(t('st_add_unassigned')) + '</h4><div class="flex flex-wrap gap-1 mt-1">' +
-          d.tanpaKelas.map(function (s) {
-            return '<button class="btn btn-sm btn-outline" onclick="manageSiswaKelas(\'' + esc(d.selectedKelasId) + '\',\'' + esc(s.id) + '\',\'add\')">+ ' + esc(s.nama) + '</button>';
-          }).join('') +
-        '</div></div>';
-      }
       document.getElementById('staffMain').innerHTML = html;
     });
   }
@@ -2542,29 +2594,43 @@
     });
   }
 
-  // --- Admin: Kelas & Anggota ---
-  function loadAdminKelas() {
+  // --- Admin: Daftar Anggota Siswa & Guru + Pengelolaan Kelas (Kelas 3A) ---
+  function loadAdminAnggota() {
     Promise.all([gasCall('getKelasList', {}), gasCall('admin.getUsers', {})]).then(function (arr) {
       APP.kelasList = arr[0];
-      var siswas = arr[1].filter(function (u) { return u.role === 'siswa'; });
-      var html = '<div class="grid grid-2">' +
-        '<div class="card"><div class="flex justify-between items-center mb-1"><h3>' + esc(t('ad_class_list')) + '</h3><button class="btn btn-sm" onclick="openKelasModal()">' + esc(t('ad_add_class')) + '</button></div>' +
+      var users = arr[1];
+      var siswas = users.filter(function (u) { return u.role === 'siswa'; });
+      var gurus = users.filter(function (u) { return u.role === 'guru'; });
+
+      var html = '<div class="grid grid-2 mb-2">' +
+        '<div class="card"><h3>' + esc(t('st_all_students_title')) + ' (' + siswas.length + ')</h3>' +
+        '<div class="ms-table-wrap"><table class="ms-table"><thead><tr><th>' + esc(t('th_name')) + '</th><th>' + esc(t('login_username')) + '</th><th>' + esc(t('th_cur_class')) + '</th><th>' + esc(t('th_move_to')) + '</th></tr></thead><tbody>' +
+        siswas.map(function (s) {
+          return '<tr><td><strong>' + esc(s.nama) + '</strong></td><td><code>' + esc(s.username) + '</code></td><td>' + esc(s.kelas_id || '-') + '</td><td><select class="form-control" onchange="assignSiswaToKelas(\'' + esc(s.id) + '\',this.value)">' +
+            APP.kelasList.map(function (k) { return '<option value="' + esc(k.id) + '" ' + (s.kelas_id === k.id ? 'selected' : '') + '>' + esc(kelasLabel(k)) + '</option>'; }).join('') +
+          '</select></td></tr>';
+        }).join('') +
+        '</tbody></table></div></div>' +
+        '<div class="card"><h3>' + esc(t('st_all_gurus_title')) + ' (' + gurus.length + ')</h3>' +
+        '<div class="ms-table-wrap"><table class="ms-table"><thead><tr><th>' + esc(t('th_name')) + '</th><th>' + esc(t('login_username')) + '</th><th>' + esc(t('st_scope_label')) + '</th><th>' + esc(t('th_status')) + '</th></tr></thead><tbody>' +
+        gurus.map(function (g) {
+          var hg = g.hak_guru || { kelas_ids: [], bab_ids: [] };
+          return '<tr><td><strong>' + esc(g.nama) + '</strong></td><td><code>' + esc(g.username) + '</code></td><td class="small">' + esc((hg.kelas_ids || []).join(', ') || '-') + ' • Bab ' + esc((hg.bab_ids || []).join(',') || '-') + '</td><td>' + (g.aktif ? '<span class="pill pill-success">' + esc(t('ad_active')) + '</span>' : '<span class="pill pill-danger">' + esc(t('ad_inactive')) + '</span>') + '</td></tr>';
+        }).join('') +
+        '</tbody></table></div></div></div>';
+
+      html += '<div class="card"><div class="flex justify-between items-center mb-1"><h3>' + esc(t('ad_class_list')) + '</h3><button class="btn btn-sm" onclick="openKelasModal()">' + esc(t('ad_add_class')) + '</button></div>' +
         '<div class="ms-table-wrap"><table class="ms-table"><thead><tr><th>ID</th><th>' + esc(t('ad_class_name')) + '</th><th>' + esc(t('ad_class_desc')) + '</th><th>' + esc(t('th_action')) + '</th></tr></thead><tbody>' +
         APP.kelasList.map(function (k) {
           return '<tr><td><code>' + esc(k.id) + '</code></td><td><strong>' + esc(kelasLabel(k)) + '</strong></td><td>' + esc(k.deskripsi) + '</td><td><button class="btn btn-sm btn-outline" onclick=\'openKelasModal(' + JSON.stringify(k).replace(/'/g, '&#39;') + ')\'>' + esc(t('btn_edit')) + '</button></td></tr>';
         }).join('') +
-        '</tbody></table></div></div>' +
-        '<div class="card"><h3>' + esc(t('ad_assign_title')) + '</h3>' +
-        '<div class="ms-table-wrap"><table class="ms-table"><thead><tr><th>' + esc(t('th_student')) + '</th><th>' + esc(t('th_cur_class')) + '</th><th>' + esc(t('th_move_to')) + '</th></tr></thead><tbody>' +
-        siswas.map(function (s) {
-          return '<tr><td><strong>' + esc(s.nama) + '</strong></td><td>' + esc(s.kelas_id || '-') + '</td><td><select class="form-control" onchange="assignSiswaToKelas(\'' + esc(s.id) + '\',this.value)">' +
-            APP.kelasList.map(function (k) { return '<option value="' + esc(k.id) + '" ' + (s.kelas_id === k.id ? 'selected' : '') + '>' + esc(kelasLabel(k)) + '</option>'; }).join('') +
-          '</select></td></tr>';
-        }).join('') +
-        '</tbody></table></div></div></div>';
+        '</tbody></table></div></div>';
+
       document.getElementById('staffMain').innerHTML = html;
     });
   }
+
+  function loadAdminKelas() { loadAdminAnggota(); }
 
   function openKelasModal(k) {
     k = k || { nama_kelas: '', deskripsi: '' };

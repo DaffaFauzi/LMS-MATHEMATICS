@@ -948,21 +948,31 @@ function guruGetSiswaKelas(session, kelasId) {
     kelasMap[memberships[m].siswa_id] = memberships[m].kelas_id;
   }
 
-  var allSiswa = readSheet('Pengguna', true).filter(function (u) {
+  var kelasNameMap = {};
+  readSheet('Kelas').forEach(function (k) { kelasNameMap[k.id] = k.nama_kelas; });
+
+  var allUsers = readSheet('Pengguna', true);
+  var allSiswa = allUsers.filter(function (u) {
     return u.role === 'siswa';
-  }).map(sanitizeUser);
+  }).map(function (u) {
+    var su = sanitizeUser(u);
+    su.kelas_id = kelasMap[u.id] || '';
+    su.nama_kelas = kelasNameMap[su.kelas_id] || su.kelas_id || '-';
+    return su;
+  });
 
   var inKelas = allSiswa.filter(function (s) {
-    return kelasMap[s.id] === targetKelasId;
+    return s.kelas_id === targetKelasId;
   });
   var available = allSiswa.filter(function (s) {
-    return !kelasMap[s.id];
+    return !s.kelas_id;
   });
 
   return {
     kelasList: allowedKelas,
     selectedKelasId: targetKelasId,
     anggota: inKelas,
+    allSiswa: allSiswa,
     tanpaKelas: available
   };
 }

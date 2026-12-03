@@ -28,8 +28,12 @@ Dokumen ini mencatat semua asumsi default untuk bagian bertanda **[GANTI]** di `
   - Dibuat **kerangka UAS kosong** (`draft`) dan **contoh UAS aktif** dengan cakupan **Bab 1–5** (berisi soal terpilih dari bank soal `Soal` Bab 1–5, bukan soal karangan baru).
   - Guru yang memiliki izin `uts_uas` atau Admin dapat menyusun ulang, mengganti daftar soal dari bank soal, atau mengaktifkan/menonaktifkan ujian tersebut.
 
-### 1.4 Akun Siswa Demo dan Kelas
-- `setupDatabase()` membuat 2 kelas (`Kelas 3A` dan `Kelas 3B`) dan 5 akun siswa demo (`siswa1`–`siswa3` di `Kelas 3A`, `siswa4`–`siswa5` di `Kelas 3B`) agar cakupan kelas guru dan isolasi data antarsiswa langsung dapat diuji.
+### 1.4 Akun Siswa Demo, Kelas Tunggal (Kelas 3A), dan Revisi Menu Per Role
+- **Kelas aktif (`Kelas 3A` saja):** Sesuai revisi terbaru pemesan, sistem disederhanakan menjadi 1 kelas awal yaitu **Kelas 3A (`KLS-3A`)**, dan `siswa1`–`siswa5` serta `guru1`–`guru6` diarahkan ke `Kelas 3A` (dengan fungsi migrasi otomatis `ensureOnlyClass3A()` di `setupDatabase()` untuk memindahkan data `KLS-3B` lama bila ada).
+- **Revisi Struktur Menu per Role:**
+  - **Admin:** Dashboard, Rekap & Pemantauan, Daftar Anggota (Siswa & Guru) beserta manajemen kelas, Pengumuman, Akun, Hak Akses Guru, Pengaturan & Log *(menu Materi & Bab, Tugas, Bank Soal & Ujian, dan Koreksi Manual disembunyikan dari sidebar Admin)*.
+  - **Guru:** Dashboard, Materi & Bab, **Latihan Soal** (berisi paket keseluruhan 25 soal per bab + bank 25 soal per bab), **Ujian** (khusus UTS & UAS + bank soal penyusunnya), Koreksi Manual, Rekap & Pemantauan, **Daftar Anggota Siswa** (menampilkan seluruh siswa), dan Pengumuman.
+  - **Siswa:** Beranda, **Materi**, **Latihan Soal** (berisi keseluruhan 25 soal evaluasi per Bab 1–5), **Ujian** (khusus soal UTS & UAS), Nilai & Prestasi, dan Pengumuman.
 
 ---
 
