@@ -1695,7 +1695,7 @@
 
       var html = '<div class="card mb-2"><div class="flex justify-between items-center flex-wrap gap-1">' +
         '<div><h3>' + esc(t('st_welcome', { name: APP.user.nama })) + '</h3><div class="muted small">' + esc(scopeText) + '</div></div>' +
-        '<div class="flex gap-1">' +
+        '<div class="flex flex-wrap items-center gap-1">' +
           (APP.user.role === 'guru' && hasStaffPerm('koreksi_manual') ? '<button class="btn btn-sm" onclick="openStaffView(\'koreksi\')">' + esc(t('st_btn_koreksi', { n: s.ujianMenungguKoreksi })) + '</button>' : '') +
           (hasStaffPerm('rekap_nilai') ? '<button class="btn btn-sm btn-outline" onclick="openStaffView(\'rekap\')">' + esc(t('st_btn_rekap')) + '</button>' : '') +
           (APP.user.role === 'admin' ? '<button class="btn btn-sm" onclick="openStaffView(\'admin_anggota\')">' + esc(t('nav_st_anggota_all')) + '</button>' : '') +
@@ -1844,7 +1844,7 @@
             return '<button class="btn btn-sm ' + (Number(babFilter) === b ? '' : 'btn-outline') + '" onclick="loadGuruMateri(' + b + ')">' + esc(t('bab_n', { n: b })) + '</button>';
           }).join('') +
         '</div>' +
-        '<div class="flex gap-1">' +
+        '<div class="flex flex-wrap items-center gap-1">' +
           (babFilter ? '<button class="btn btn-sm btn-outline" onclick="openBabIdentitasModal(' + Number(babFilter) + ')">' + esc(t('st_edit_bab_id', { n: Number(babFilter) })) + '</button>' : '') +
           '<button class="btn btn-sm" onclick="openMateriFormModal()">' + esc(t('st_add_materi')) + '</button>' +
         '</div>' +
@@ -2568,7 +2568,7 @@
           '<option value="">' + esc(t('all_classes_scope')) + '</option>' +
           rekap.kelasList.map(function (k) { return '<option value="' + esc(k.id) + '" ' + (kelasFilter === k.id ? 'selected' : '') + '>' + esc(kelasLabel(k)) + '</option>'; }).join('') +
         '</select></div>' +
-        '<div class="flex gap-1">' +
+        '<div class="flex flex-wrap items-center gap-1">' +
           '<button class="btn btn-sm btn-outline" onclick="exportRekapCsv()">' + esc(t('btn_export_csv')) + '</button>' +
           '<button class="btn btn-sm" onclick="window.print()">' + esc(t('btn_print_pdf')) + '</button>' +
         '</div>' +
@@ -2751,7 +2751,7 @@
 
     var html = '<div class="flex justify-between items-center flex-wrap gap-1 mb-2">' +
       '<h3>' + esc(t('ad_user_list', { n: filtered.length })) + '</h3>' +
-      '<div class="flex gap-1"><button class="btn btn-sm btn-outline" onclick="openCsvImportModal()">' + esc(t('ad_btn_csv')) + '</button>' +
+      '<div class="flex flex-wrap items-center gap-1"><button class="btn btn-sm btn-outline" onclick="openCsvImportModal()">' + esc(t('ad_btn_csv')) + '</button>' +
       '<button class="btn btn-sm" onclick="openUserModal()">' + esc(t('ad_btn_add_user')) + '</button></div>' +
     '</div>' +
     '<div class="card mb-2"><div class="flex flex-wrap gap-1">' +
@@ -2999,7 +2999,7 @@
     '</div>';
 
     html += '<div class="card"><div class="flex justify-between items-center flex-wrap gap-1 mb-2"><h3>' + esc(t('ad_recent_logs')) + '</h3>' +
-      '<div class="flex gap-1"><input class="form-control" style="max-width:220px;" placeholder="' + esc(t('search_log_ph')) + '" value="' + esc(lf.q) + '" oninput="APP.logFilter.q=this.value;drawAdminSystemView()"/>' +
+      '<div class="flex flex-wrap items-center gap-1"><input class="form-control" style="max-width:220px;" placeholder="' + esc(t('search_log_ph')) + '" value="' + esc(lf.q) + '" oninput="APP.logFilter.q=this.value;drawAdminSystemView()"/>' +
       '<select class="form-control" style="width:auto;" onchange="APP.logFilter.role=this.value;drawAdminSystemView()">' +
         '<option value="">' + esc(t('all_roles')) + '</option>' +
         '<option value="admin" ' + (lf.role === 'admin' ? 'selected' : '') + '>Admin</option>' +
