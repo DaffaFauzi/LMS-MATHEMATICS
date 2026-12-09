@@ -367,13 +367,22 @@
 
   function showToast(msg, type) {
     var container = document.getElementById('toastContainer');
+    var kind = type || 'info';
+    var ic = kind === 'success' ? '✓' : (kind === 'error' ? '!' : 'i');
     var div = document.createElement('div');
-    div.className = 'toast toast-' + (type || 'info');
-    div.textContent = msg;
+    div.className = 'toast toast-' + kind;
+    div.innerHTML = '<span class="toast-ic" aria-hidden="true">' + ic + '</span><span>' + esc(msg) + '</span>';
+    var dismiss = function () {
+      if (!div.parentNode || div.dataset.closing) return;
+      div.dataset.closing = '1';
+      div.classList.add('toast-hide');
+      setTimeout(function () {
+        if (div.parentNode) div.parentNode.removeChild(div);
+      }, 200);
+    };
+    div.onclick = dismiss;
     container.appendChild(div);
-    setTimeout(function () {
-      if (div.parentNode) div.parentNode.removeChild(div);
-    }, 3800);
+    setTimeout(dismiss, 3600);
   }
 
   function openModal(htmlContent) {
