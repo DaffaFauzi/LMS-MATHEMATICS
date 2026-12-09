@@ -589,21 +589,22 @@
     color: rgba(241, 245, 249, 0.92);
   }
   .login-hero-chips {
-    display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; width: 100%;
+    display: flex; flex-wrap: nowrap; align-items: stretch; justify-content: space-between;
+    gap: 6px; width: 100%;
   }
   .login-chip {
-    display: flex; align-items: center; justify-content: center; gap: 6px;
-    padding: 8px 8px; border-radius: 11px; min-width: 0;
+    display: inline-flex; align-items: center; justify-content: center; gap: 5px;
+    padding: 7px 10px; border-radius: 11px; flex: 0 1 auto; white-space: nowrap;
     background: rgba(255, 255, 255, 0.95); color: #0f172a;
-    font-weight: 800; font-size: 0.74rem;
+    font-weight: 800; font-size: clamp(0.66rem, 0.72vw, 0.77rem);
     box-shadow: 0 6px 16px rgba(0, 0, 0, 0.22);
   }
   .login-chip-num {
     padding: 2px 5px; border-radius: 6px; flex-shrink: 0;
-    background: #dbeafe; color: #1d4ed8; font-size: 0.7rem;
+    background: #dbeafe; color: #1d4ed8; font-size: 0.92em;
   }
   .login-chip-txt {
-    overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+    white-space: nowrap;
   }
   .login-form-pane {
     position: relative; display: flex; flex-direction: column;
