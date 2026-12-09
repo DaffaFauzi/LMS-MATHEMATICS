@@ -588,6 +588,23 @@
     margin: 0; font-size: clamp(0.95rem, 1vw, 1.08rem); line-height: 1.6;
     color: rgba(241, 245, 249, 0.92);
   }
+  .login-hero-chips {
+    display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; width: 100%;
+  }
+  .login-chip {
+    display: flex; align-items: center; justify-content: center; gap: 6px;
+    padding: 8px 8px; border-radius: 11px; min-width: 0;
+    background: rgba(255, 255, 255, 0.95); color: #0f172a;
+    font-weight: 800; font-size: 0.74rem;
+    box-shadow: 0 6px 16px rgba(0, 0, 0, 0.22);
+  }
+  .login-chip-num {
+    padding: 2px 5px; border-radius: 6px; flex-shrink: 0;
+    background: #dbeafe; color: #1d4ed8; font-size: 0.7rem;
+  }
+  .login-chip-txt {
+    overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  }
   .login-form-pane {
     position: relative; display: flex; flex-direction: column;
     justify-content: center; align-items: center;
@@ -1379,7 +1396,7 @@
     .login-wrap { grid-template-columns: 1fr; height: auto; min-height: 100vh; overflow-y: auto; }
     .login-hero-pane { min-height: 220px; }
     .login-hero-content { padding: 20px 18px; }
-    .login-hero-mascot { display: none; }
+    .login-hero-chips, .login-hero-mascot { display: none; }
     .login-form-pane { padding: 54px 18px 24px; border-left: none; }
     .login-card { padding: 6px 0 0; }
     .toast-container {
