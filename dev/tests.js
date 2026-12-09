@@ -460,7 +460,7 @@ function run() {
     const imgProxy = env.call('apiCall', 'media.getImageData', { fileId: upProf.id }, siswa1.token);
     assert.ok(imgProxy.dataUrl.startsWith('data:image/jpeg;base64,'));
 
-    // Sinkronisasi forum: topik yang dibuat Guru langsung muncul di forum Siswa
+    // Sinkronisasi forum: topik yang dibuat Guru langsung muncul di forum Siswa & seluruh 6 guru + 5 siswa + admin
     const guruTopic = env.call('apiCall', 'forum.create', {
       bab_no: 3,
       judul: 'Diskusi Pengukuran Panjang dari Guru',
@@ -468,6 +468,20 @@ function run() {
     }, guru1.token);
     const siswaSeeGuruTopic = env.call('apiCall', 'forum.list', { babNo: 3 }, siswa1.token);
     assert.ok(siswaSeeGuruTopic.some(t => t.id === guruTopic.id), 'Topik dari Guru wajib sinkron tampil di Forum Siswa');
+
+    // Verifikasi seluruh akun guru1..guru6, siswa1..siswa5, dan admin melihat topik yang sama
+    const allForumAccounts = [
+      ['admin', 'admin123'],
+      ['guru1', 'guru123'], ['guru2', 'guru123'], ['guru3', 'guru123'],
+      ['guru4', 'guru123'], ['guru5', 'guru123'], ['guru6', 'guru123'],
+      ['siswa1', 'siswa123'], ['siswa2', 'siswa123'], ['siswa3', 'siswa123'],
+      ['siswa4', 'siswa123'], ['siswa5', 'siswa123']
+    ];
+    for (const [u, p] of allForumAccounts) {
+      const lg = env.call('apiCall', 'login', { username: u, password: p });
+      const ths = env.call('apiCall', 'forum.list', {}, lg.token);
+      assert.ok(ths.some(t => t.id === guruTopic.id), `Akun ${u} wajib melihat topik forum yang sama`);
+    }
 
     const rendered = env.call('doGet', {}).getContent();
     assert.ok(rendered.includes('ic-chat'));

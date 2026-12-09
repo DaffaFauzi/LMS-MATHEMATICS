@@ -9,7 +9,7 @@ function userCanAccessDiskusiRow(session, row) {
   if (kid === '*' || !kid) return true;
   var allowed = (session.permissions && session.permissions.kelas_ids) || [];
   if (allowed.indexOf('*') >= 0) return true;
-  if (allowed.length === 0 && session.user.role === 'guru' && kid === 'KLS-3A') return true;
+  if (allowed.length === 0 && kid === 'KLS-3A') return true;
   return allowed.indexOf(kid) >= 0;
 }
 
