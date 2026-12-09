@@ -35,7 +35,7 @@
       <button class="siswa-tab" data-sview="ujian" onclick="openSiswaView('ujian')" data-i18n="nav_s_ujian">Ujian</button>
       <button class="siswa-tab" data-sview="nilai" onclick="openSiswaView('nilai')" data-i18n="nav_s_nilai">Nilai &amp; Prestasi</button>
       <button class="siswa-tab" data-sview="pengumuman" onclick="openSiswaView('pengumuman')" data-i18n="nav_s_pengumuman">Pengumuman</button>
-      <button class="siswa-tab" data-sview="forum" onclick="openSiswaView('forum')" data-i18n="nav_s_forum">Forum Diskusi</button>
+      <button class="siswa-tab" data-sview="forum" onclick="openSiswaView('forum')"><span data-i18n="nav_s_forum">Forum Diskusi</span><span id="forumNavBadge" class="nav-badge hidden">0</span></button>
     </nav>
   </div>
 
@@ -49,6 +49,6 @@
     <button data-sview="latihan_soal" onclick="openSiswaView('latihan_soal')"><svg width="20" height="20"><use href="#ic-clipboard"></use></svg><span data-i18n="nav_s_latihan_short">Latihan</span></button>
     <button data-sview="ujian" onclick="openSiswaView('ujian')"><svg width="20" height="20"><use href="#ic-target"></use></svg><span data-i18n="nav_s_ujian_short">Ujian</span></button>
     <button data-sview="nilai" onclick="openSiswaView('nilai')"><svg width="20" height="20"><use href="#ic-trophy"></use></svg><span data-i18n="nav_s_nilai_short">Nilai</span></button>
-    <button data-sview="forum" onclick="openSiswaView('forum')"><svg width="20" height="20"><use href="#ic-chat"></use></svg><span data-i18n="nav_s_forum_short">Forum</span></button>
+    <button data-sview="forum" onclick="openSiswaView('forum')" style="position:relative;"><svg width="20" height="20"><use href="#ic-chat"></use></svg><span data-i18n="nav_s_forum_short">Forum</span><span id="forumBottomBadge" class="nav-badge nav-badge-sm hidden">0</span></button>
   </nav>
 </section>

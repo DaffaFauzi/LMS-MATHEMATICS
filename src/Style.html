@@ -739,6 +739,87 @@
     background: #fff; color: #1e3a8a; border-color: #fff;
   }
 
+  /* Notifikasi Diskusi Guru di Akun Siswa */
+  .nav-badge {
+    display: inline-flex; align-items: center; justify-content: center;
+    min-width: 20px; height: 20px; padding: 0 6px; margin-left: 7px;
+    border-radius: 999px; font-size: 0.72rem; font-weight: 800; line-height: 1;
+    background: #ef4444; color: #fff;
+    box-shadow: 0 2px 8px rgba(239, 68, 68, 0.45);
+    animation: msLivePulse 1.8s ease-in-out infinite;
+  }
+  .siswa-tab.active .nav-badge { background: #facc15; color: #0f172a; box-shadow: none; }
+  .nav-badge-sm {
+    position: absolute; top: 3px; right: 10px; margin-left: 0;
+    min-width: 17px; height: 17px; font-size: 0.65rem; padding: 0 4px;
+  }
+  .forum-guru-alert {
+    display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 14px;
+    padding: 16px 20px; margin-bottom: 18px; border-radius: 18px;
+    background: linear-gradient(135deg, #ecfdf5 0%, #eff6ff 100%);
+    border: 1.5px solid #34d399; box-shadow: 0 8px 22px rgba(16, 185, 129, 0.14);
+  }
+  body.dark-mode .forum-guru-alert {
+    background: linear-gradient(135deg, rgba(16, 185, 129, 0.16) 0%, rgba(37, 99, 235, 0.16) 100%);
+    border-color: #10b981;
+  }
+
+  /* Kartu Asesmen & Profil Modern */
+  .assessment-card {
+    position: relative; overflow: hidden;
+    border-top: 4px solid var(--primary);
+    transition: transform 0.16s ease, box-shadow 0.2s ease, border-color 0.18s ease;
+  }
+  .assessment-card:hover { transform: translateY(-2px); box-shadow: var(--shadow-hover); }
+  .assessment-card.card-uts-uas { border-top-color: var(--purple); }
+  .profile-hero-row {
+    display: flex; align-items: center; gap: 16px;
+    padding-bottom: 16px; margin-bottom: 16px; border-bottom: 1px solid var(--border);
+  }
+  .profile-avatar-lg {
+    width: 64px; height: 64px; border-radius: 18px; flex-shrink: 0;
+    display: inline-flex; align-items: center; justify-content: center;
+    font-family: var(--font-display); font-size: 1.4rem; font-weight: 800; color: #fff;
+    background: linear-gradient(135deg, #0ea5e9, #4f46e5);
+    box-shadow: 0 8px 20px rgba(37, 99, 235, 0.24);
+  }
+
+  /* Lab Hitung Visual Kelas 3 SD */
+  .math-lab-stage {
+    background: var(--surface-soft); border: 1.5px solid var(--border);
+    border-radius: 16px; padding: 16px; margin-top: 12px;
+  }
+  .math-lab-grid {
+    display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin-top: 12px;
+  }
+  .math-lab-col {
+    background: var(--surface); border: 1px solid var(--border); border-radius: 14px;
+    padding: 12px; text-align: center;
+  }
+  .math-lab-blocks {
+    display: flex; flex-wrap: wrap; justify-content: center; gap: 5px;
+    margin-top: 10px; min-height: 44px; align-items: center;
+  }
+  .block-hundred {
+    width: 28px; height: 28px; border-radius: 6px;
+    background: linear-gradient(135deg, #3b82f6, #1d4ed8);
+    border: 1.5px solid rgba(255, 255, 255, 0.45);
+    box-shadow: 0 2px 6px rgba(37, 99, 235, 0.28);
+  }
+  .block-ten {
+    width: 10px; height: 32px; border-radius: 4px;
+    background: linear-gradient(180deg, #22c55e, #15803d);
+    box-shadow: 0 2px 5px rgba(22, 163, 74, 0.24);
+  }
+  .block-one {
+    width: 14px; height: 14px; border-radius: 4px;
+    background: linear-gradient(135deg, #fbbf24, #d97706);
+    box-shadow: 0 2px 4px rgba(245, 158, 11, 0.28);
+  }
+  @media (max-width: 640px) {
+    .math-lab-grid { grid-template-columns: 1fr; }
+  }
+
   .staff-main {
     flex: 1; display: flex; flex-direction: column; min-width: 0;
     height: 100vh; overflow-y: auto; overscroll-behavior: contain;

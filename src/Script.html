@@ -32,6 +32,8 @@
     _forumLiveTimer: null,
     _forumLiveSig: '',
     _forumPollingBusy: false,
+    _siswaForumWatcher: null,
+    _siswaForumNotified: {},
     _devProfile: null,
     _pendingDevFoto: null,
     _imgCache: {}
@@ -481,7 +483,7 @@
     else el.classList.add('hidden');
   }
 
-  function showToast(msg, type) {
+  function showToast(msg, type, onClick) {
     var container = document.getElementById('toastContainer');
     var kind = type || 'info';
     var ic = kind === 'success' ? '✓' : (kind === 'error' ? '!' : 'i');
@@ -496,9 +498,12 @@
         if (div.parentNode) div.parentNode.removeChild(div);
       }, 200);
     };
-    div.onclick = dismiss;
+    div.onclick = function () {
+      dismiss();
+      if (typeof onClick === 'function') onClick();
+    };
     container.appendChild(div);
-    setTimeout(dismiss, 3600);
+    setTimeout(dismiss, onClick ? 5200 : 3600);
   }
 
   function openModal(htmlContent) {
@@ -750,6 +755,7 @@
     stopSpeech();
     clearExamTimer();
     stopForumLiveSync();
+    stopSiswaForumWatcher();
     APP.examFocus = false;
     APP.user = null;
     applyPreferences();
@@ -815,6 +821,8 @@
     stopSpeech();
     clearExamTimer();
     stopForumLiveSync();
+    stopSiswaForumWatcher();
+    APP._siswaForumNotified = {};
     APP.examFocus = false;
     closeModal();
     gasCall('logout', {}, { silent: true }).catch(function () {});
@@ -838,7 +846,9 @@
       document.getElementById('siswaShell').classList.remove('hidden');
       updateSiswaHeader();
       openSiswaView('dashboard');
+      startSiswaForumWatcher();
     } else {
+      stopSiswaForumWatcher();
       document.getElementById('siswaShell').classList.add('hidden');
       document.getElementById('staffShell').classList.remove('hidden');
       document.getElementById('staffRoleLabel').textContent = APP.user.role === 'admin' ? t('panel_admin') : t('panel_guru');
@@ -860,13 +870,21 @@
     var kelasStr = (APP.kelasList || []).map(kelasLabel).join(', ') || '-';
     return '<div class="grid grid-2">' +
       '<div class="card">' +
-        '<h3>' + esc(t('profile_title')) + '</h3>' +
-        '<p><strong>' + esc(t('profile_name')) + ':</strong> ' + esc(u.nama) + '</p>' +
-        '<p><strong>' + esc(t('profile_username')) + ':</strong> <code>' + esc(u.username) + '</code></p>' +
-        '<p><strong>' + esc(t('profile_role')) + ':</strong> <span class="pill">' + esc(t('role_' + u.role).toUpperCase()) + '</span></p>' +
-        '<p><strong>' + esc(t('profile_scope')) + ':</strong> ' + esc(kelasStr) + '</p>' +
-        (u.role === 'siswa' ? '<p><strong>' + esc(t('profile_pts_level')) + ':</strong> ' + esc(t('profile_pts_val', { poin: u.poin, level: u.level })) + '</p>' : '') +
-        '<div class="card-soft mt-2">' +
+        '<div class="profile-hero-row">' +
+          '<div class="profile-avatar-lg">' + esc(forumInitials(u.nama)) + '</div>' +
+          '<div>' +
+            '<h3 style="margin:0 0 4px;">' + esc(u.nama) + '</h3>' +
+            '<div class="flex flex-wrap items-center gap-1">' +
+              roleBadgeHtml(u.role) +
+              '<code>' + esc(u.username) + '</code>' +
+            '</div>' +
+          '</div>' +
+        '</div>' +
+        '<div class="card-soft mb-2">' +
+          '<div class="flex justify-between items-center mb-1"><span class="small muted">' + esc(t('profile_scope')) + '</span><strong>' + esc(kelasStr) + '</strong></div>' +
+          (u.role === 'siswa' ? '<div class="flex justify-between items-center"><span class="small muted">' + esc(t('profile_pts_level')) + '</span><span class="pill pts-pill">' + esc(t('profile_pts_val', { poin: u.poin, level: u.level })) + '</span></div>' : '') +
+        '</div>' +
+        '<div class="card-soft">' +
           '<h4 style="margin-bottom:8px;">' + esc(t('pref_title')) + '</h4>' +
           '<div class="flex flex-wrap gap-2 items-center">' +
             '<div><div class="small muted mb-1">' + esc(t('pref_lang')) + '</div>' +
@@ -976,6 +994,25 @@
       APP.user = d.user;
       updateSiswaHeader();
       var html = '';
+      var guruUnread = getUnreadGuruForumThreads(d.forumThreads || []);
+      updateSiswaForumBadges(d.forumThreads || [], false);
+      if (guruUnread.length) {
+        var topGuruTh = guruUnread[0];
+        var extraGuruN = guruUnread.length - 1;
+        html += '<div class="forum-guru-alert" id="siswaGuruForumAlert">' +
+          '<div style="flex:1;min-width:220px;">' +
+            '<div class="flex items-center flex-wrap gap-1 mb-1">' +
+              '<span class="pill small pill-success">' + esc(t('forum_guru_alert_badge')) + '</span>' +
+              (topGuruTh.bab_no ? '<span class="pill small">' + esc(t('bab_n', { n: topGuruTh.bab_no })) + '</span>' : '') +
+              (topGuruTh.materi_judul ? '<span class="pill small pill-purple">' + esc(topGuruTh.materi_judul) + '</span>' : '') +
+            '</div>' +
+            '<div style="font-weight:800;font-size:1.02rem;">' + esc(t('forum_guru_alert_title', { guru: topGuruTh.penulis_nama })) + '</div>' +
+            '<div class="small muted">' + esc(topGuruTh.judul) + (extraGuruN > 0 ? ' • ' + esc(t('forum_guru_alert_more', { n: extraGuruN })) : '') + '</div>' +
+          '</div>' +
+          '<button type="button" class="btn btn-success" onclick="openSiswaView(\'forum\',{threadId:\'' + esc(topGuruTh.id) + '\'})">' + esc(t('forum_guru_alert_btn')) + '</button>' +
+        '</div>';
+      }
+
       html += '<div class="mascot-banner mb-2">' +
         '<svg width="96" height="96" style="flex-shrink:0;"><use href="#ms-mascot"></use></svg>' +
         '<div style="flex:1;">' +
@@ -985,6 +1022,7 @@
             '<button class="btn" onclick="openSiswaView(\'materi\')">' + esc(t('s_btn_learn')) + '</button>' +
             '<button class="btn btn-success" onclick="openSiswaView(\'latihan_soal\')">' + esc(t('s_btn_latihan')) + '</button>' +
             '<button class="btn btn-accent" onclick="openSiswaView(\'ujian\')">' + esc(t('s_btn_exam')) + '</button>' +
+            '<button type="button" class="btn btn-outline" onclick="openMathLabModal()">' + esc(t('math_lab_btn')) + '</button>' +
           '</div>' +
         '</div>' +
       '</div>';
@@ -1044,6 +1082,187 @@
       }
 
       document.getElementById('siswaMain').innerHTML = html;
+  }
+
+  // === Notifikasi Diskusi Guru untuk Siswa (Real-Time) ===
+  function forumSeenStorageKey() {
+    return APP.user && APP.user.id ? ('mathsmart_forum_seen_' + APP.user.id) : '';
+  }
+
+  function getForumSeenMap() {
+    var k = forumSeenStorageKey();
+    if (!k) return {};
+    try {
+      var raw = localStorage.getItem(k);
+      return raw ? JSON.parse(raw) : {};
+    } catch (e) {
+      return {};
+    }
+  }
+
+  function markForumThreadSeen(threadId, ts) {
+    if (!APP.user || APP.user.role !== 'siswa' || !threadId) return;
+    var k = forumSeenStorageKey();
+    if (!k) return;
+    var map = getForumSeenMap();
+    var stamp = String(ts || new Date().toISOString());
+    if (!map[threadId] || stamp > String(map[threadId])) {
+      map[threadId] = stamp;
+      try { localStorage.setItem(k, JSON.stringify(map)); } catch (e) {}
+    }
+  }
+
+  function getUnreadGuruForumThreads(threads) {
+    var seen = getForumSeenMap();
+    return (threads || []).filter(function (th) {
+      var isGuruRoot = th.penulis_role === 'guru' || th.penulis_role === 'admin';
+      var hasGuruReply = (th.balasan || []).some(function (r) {
+        return r.penulis_role === 'guru' || r.penulis_role === 'admin';
+      });
+      if (!isGuruRoot && !hasGuruReply) return false;
+      var lastTs = String(th.terakhir_aktif || th.dibuat_pada || '');
+      var seenTs = seen[th.id] ? String(seen[th.id]) : '';
+      return !seenTs || lastTs > seenTs;
+    });
+  }
+
+  function updateSiswaForumBadges(threads, notifyNewToast) {
+    if (!APP.user || APP.user.role !== 'siswa') return;
+    var unread = getUnreadGuruForumThreads(threads);
+    var count = unread.length;
+    ['forumNavBadge', 'forumBottomBadge'].forEach(function (elId) {
+      var el = document.getElementById(elId);
+      if (!el) return;
+      el.textContent = count > 9 ? '9+' : String(count);
+      el.classList.toggle('hidden', count <= 0);
+    });
+    if (notifyNewToast && unread.length) {
+      var newest = unread[0];
+      var notifKey = newest.id + ':' + (newest.terakhir_aktif || newest.dibuat_pada || '');
+      if (!APP._siswaForumNotified[notifKey]) {
+        APP._siswaForumNotified[notifKey] = true;
+        if (!(APP.activeSiswaView === 'forum' && APP._forumActiveId === newest.id)) {
+          showToast(
+            t('forum_guru_toast', { guru: newest.penulis_nama, judul: newest.judul }),
+            'info',
+            function () { openSiswaView('forum', { threadId: newest.id }); }
+          );
+        }
+      }
+    }
+  }
+
+  function stopSiswaForumWatcher() {
+    if (APP._siswaForumWatcher) {
+      clearInterval(APP._siswaForumWatcher);
+      APP._siswaForumWatcher = null;
+    }
+  }
+
+  function startSiswaForumWatcher() {
+    stopSiswaForumWatcher();
+    if (!APP.user || APP.user.role !== 'siswa') return;
+    APP._siswaForumWatcher = setInterval(function () {
+      if (document.hidden || !APP.user || APP.user.role !== 'siswa') return;
+      if (APP.activeSiswaView === 'forum' || APP.activeSiswaView === 'examRunner') return;
+      gasCall('forum.list', {}, { silent: true, suppressErrorToast: true })
+        .then(function (threads) {
+          APP._forumThreads = threads || [];
+          updateSiswaForumBadges(APP._forumThreads, true);
+        })
+        .catch(function () {});
+    }, 12000);
+  }
+
+  // === Nilai Plus: Lab Hitung Visual Kelas 3 SD (Blok Nilai Tempat & Susun Pendek) ===
+  function openMathLabModal() {
+    APP._mathLabTab = 'place';
+    openModal(
+      '<div class="modal-head"><h3>' + esc(t('math_lab_title')) + '</h3>' +
+      '<button type="button" class="btn btn-sm btn-outline" onclick="closeModal()">' + esc(t('btn_close')) + '</button></div>' +
+      '<div class="flex flex-wrap gap-1 mb-2" id="mathLabTabs">' +
+        '<button type="button" class="btn btn-sm" data-mltab="place" onclick="switchMathLabTab(\'place\')">' + esc(t('math_lab_tab_place')) + '</button>' +
+        '<button type="button" class="btn btn-sm btn-outline" data-mltab="susun" onclick="switchMathLabTab(\'susun\')">' + esc(t('math_lab_tab_susun')) + '</button>' +
+      '</div>' +
+      '<div id="mathLabBody"></div>'
+    );
+    switchMathLabTab('place');
+  }
+
+  function switchMathLabTab(tab) {
+    APP._mathLabTab = tab;
+    document.querySelectorAll('#mathLabTabs button').forEach(function (b) {
+      b.classList.toggle('btn-outline', b.getAttribute('data-mltab') !== tab);
+    });
+    var body = document.getElementById('mathLabBody');
+    if (!body) return;
+    if (tab === 'place') {
+      body.innerHTML =
+        '<div class="form-group"><label class="form-label">' + esc(t('math_lab_num_lbl')) + '</label>' +
+          '<div class="input-action-row">' +
+            '<input id="mlPlaceRange" type="range" min="1" max="999" value="345" style="flex:1;" oninput="document.getElementById(\'mlPlaceNum\').value=this.value;renderMathLabPlaceValue()"/>' +
+            '<input id="mlPlaceNum" type="number" min="1" max="999" value="345" class="form-control" style="max-width:110px;" oninput="renderMathLabPlaceValue()"/>' +
+          '</div>' +
+        '</div>' +
+        '<div id="mlPlaceStage" class="math-lab-stage"></div>';
+      renderMathLabPlaceValue();
+    } else {
+      body.innerHTML =
+        '<div class="grid grid-3">' +
+          '<div class="form-group"><label class="form-label">' + esc(t('math_lab_num_a')) + '</label><input id="mlSusA" type="number" min="0" max="9999" value="247" class="form-control" oninput="renderMathLabSusun()"/></div>' +
+          '<div class="form-group"><label class="form-label">' + esc(t('math_lab_num_b')) + '</label><input id="mlSusB" type="number" min="0" max="9999" value="135" class="form-control" oninput="renderMathLabSusun()"/></div>' +
+          '<div class="form-group"><label class="form-label">Operasi</label><select id="mlSusOp" class="form-control" onchange="renderMathLabSusun()"><option value="+">' + esc(t('math_lab_op_add')) + '</option><option value="-">' + esc(t('math_lab_op_sub')) + '</option></select></div>' +
+        '</div>' +
+        '<div id="mlSusStage" class="math-lab-stage text-center"></div>';
+      renderMathLabSusun();
+    }
+  }
+
+  function renderMathLabPlaceValue() {
+    var inp = document.getElementById('mlPlaceNum');
+    var rng = document.getElementById('mlPlaceRange');
+    var stage = document.getElementById('mlPlaceStage');
+    if (!inp || !stage) return;
+    var n = Math.max(1, Math.min(999, parseInt(inp.value || '1', 10) || 1));
+    if (rng) rng.value = n;
+    var r = Math.floor(n / 100);
+    var p = Math.floor((n % 100) / 10);
+    var s = n % 10;
+    var mkBlocks = function (cnt, cls) {
+      var out = '';
+      for (var i = 0; i < cnt; i++) out += '<span class="' + cls + '"></span>';
+      return out || '<span class="small muted">0</span>';
+    };
+    stage.innerHTML =
+      '<div class="text-center" style="font-family:var(--font-display);font-size:1.35rem;font-weight:800;color:var(--primary-ink);">' +
+        n + ' = ' + (r * 100) + ' + ' + (p * 10) + ' + ' + s +
+      '</div>' +
+      '<div class="math-lab-grid">' +
+        '<div class="math-lab-col"><div class="pill small">' + r + ' ' + esc(t('math_lab_hundreds')) + ' (' + (r * 100) + ')</div><div class="math-lab-blocks">' + mkBlocks(r, 'block-hundred') + '</div></div>' +
+        '<div class="math-lab-col"><div class="pill small pill-success">' + p + ' ' + esc(t('math_lab_tens')) + ' (' + (p * 10) + ')</div><div class="math-lab-blocks">' + mkBlocks(p, 'block-ten') + '</div></div>' +
+        '<div class="math-lab-col"><div class="pill small pill-warn">' + s + ' ' + esc(t('math_lab_ones')) + ' (' + s + ')</div><div class="math-lab-blocks">' + mkBlocks(s, 'block-one') + '</div></div>' +
+      '</div>';
+  }
+
+  function renderMathLabSusun() {
+    var aEl = document.getElementById('mlSusA');
+    var bEl = document.getElementById('mlSusB');
+    var opEl = document.getElementById('mlSusOp');
+    var stage = document.getElementById('mlSusStage');
+    if (!aEl || !bEl || !opEl || !stage) return;
+    var a = Math.max(0, Math.min(9999, parseInt(aEl.value || '0', 10) || 0));
+    var b = Math.max(0, Math.min(9999, parseInt(bEl.value || '0', 10) || 0));
+    var op = opEl.value === '-' ? '-' : '+';
+    if (op === '-' && b > a) { var tmp = a; a = b; b = tmp; }
+    var res = op === '+' ? (a + b) : (a - b);
+    stage.innerHTML =
+      '<div class="susun-pendek" style="font-size:1.45em;padding:16px 28px;">' +
+        '<div class="sp-row">' + a + '</div>' +
+        '<div class="sp-row">' + op + ' ' + b + '</div>' +
+        '<div class="sp-line"></div>' +
+        '<div class="sp-row sp-res">' + res + '</div>' +
+      '</div>' +
+      '<div class="small muted mt-1">' + a + ' ' + op + ' ' + b + ' = <strong>' + res + '</strong></div>';
   }
 
   // === Forum Diskusi Live Chat Real-Time (Siswa, Guru, Admin) ===
@@ -1383,6 +1602,10 @@
 
     var wasNearBottom = (msgEl.scrollHeight - msgEl.scrollTop - msgEl.clientHeight) < 80;
     msgEl.innerHTML = chatHtml;
+    if (APP.user && APP.user.role === 'siswa' && active) {
+      markForumThreadSeen(active.id, active.terakhir_aktif || active.dibuat_pada);
+      updateSiswaForumBadges(APP._forumThreads || [], false);
+    }
     renderForumReplyBar();
     renderForumImgBar();
     if (scrollToBottom || wasNearBottom || replies.length > (prevReplyCount || 0)) {
@@ -1723,11 +1946,14 @@
     gasCall('siswa.getMateriList', { babNo: babFilter || null }, { silent: true }).then(function (d) {
       var activeBab = babFilter ? Number(babFilter) : 1;
       var curBab = d.babs.find(function (b) { return b.no === activeBab; }) || d.babs[0];
-      var html = '<div class="flex flex-wrap gap-1 mb-2">';
-      d.babs.forEach(function (b) {
-        html += '<button class="btn btn-sm ' + (b.no === activeBab ? '' : 'btn-outline') + '" onclick="loadSiswaMateri(' + b.no + ')">' + esc(t('bab_n', { n: b.no })) + ': ' + esc(babTitle(b.no, b.judul)) + '</button>';
-      });
-      html += '</div>';
+      var html = '<div class="page-toolbar-card">' +
+        '<div class="flex flex-wrap gap-1">' +
+          d.babs.map(function (b) {
+            return '<button class="btn btn-sm ' + (b.no === activeBab ? '' : 'btn-outline') + '" onclick="loadSiswaMateri(' + b.no + ')">' + esc(t('bab_n', { n: b.no })) + ': ' + esc(babTitle(b.no, b.judul)) + '</button>';
+          }).join('') +
+        '</div>' +
+        '<button type="button" class="btn btn-sm btn-outline" onclick="openMathLabModal()">' + esc(t('math_lab_btn')) + '</button>' +
+      '</div>';
 
       if (curBab) {
         html += '<div class="card mb-2" style="border-left:5px solid var(--primary);">' +
@@ -1889,10 +2115,11 @@
     var html = '<div class="grid grid-2">';
     list.forEach(function (u) {
       var rc = u.rincian_soal || { pg: 0, isian_singkat: 0, essay: 0 };
-      html += '<div class="card">' +
+      var isExam = u.kategori === 'uts' || u.kategori === 'uas';
+      html += '<div class="card assessment-card ' + (isExam ? 'card-uts-uas' : '') + '">' +
         '<div class="flex justify-between items-center mb-1">' +
-          '<span class="pill">' + esc(kategoriLabel(u.kategori)) + '</span>' +
-          '<span class="small muted">' + esc(t('s_soal_count_dur', { count: u.jumlah_soal, dur: u.durasi_menit })) + '</span>' +
+          '<span class="pill ' + (isExam ? 'pill-purple' : '') + '">' + esc(kategoriLabel(u.kategori)) + '</span>' +
+          '<span class="pill small pill-muted">' + esc(t('s_soal_count_dur', { count: u.jumlah_soal, dur: u.durasi_menit })) + '</span>' +
         '</div>' +
         '<h3>' + esc(u.judul) + '</h3>' +
         '<div class="small muted">' + esc(t('s_bab_attempts', { bab: u.bab_no, used: u.jumlah_percobaan, max: u.maks_percobaan })) + '</div>' +
@@ -1926,8 +2153,9 @@
     document.getElementById('siswaMain').innerHTML = renderSkeletonHtml(4);
     gasCall('siswa.getUjianList', { kategori: 'evaluasi_bab' }, { silent: true }).then(function (list) {
       var sorted = list.slice().sort(function (a, b) { return Number(a.bab_no || 0) - Number(b.bab_no || 0); });
-      var html = '<h2 class="mb-1">' + esc(t('s_latihan_title')) + '</h2>' +
-        '<p class="muted mb-2">' + esc(t('s_latihan_sub')) + '</p>' +
+      var html = '<div class="page-toolbar-card"><div><h2 style="margin:0 0 2px;">' + esc(t('s_latihan_title')) + '</h2>' +
+        '<div class="small muted">' + esc(t('s_latihan_sub')) + '</div></div>' +
+        '<button type="button" class="btn btn-sm btn-outline" onclick="openMathLabModal()">' + esc(t('math_lab_btn')) + '</button></div>' +
         renderSiswaAssessmentCards(sorted, t('s_no_ujian_cat'));
       document.getElementById('siswaMain').innerHTML = html;
     });
@@ -1936,8 +2164,8 @@
   function loadSiswaUjian() {
     document.getElementById('siswaMain').innerHTML = renderSkeletonHtml(2);
     gasCall('siswa.getUjianList', { kategori: 'uts_uas' }, { silent: true }).then(function (list) {
-      var html = '<h2 class="mb-1">' + esc(t('s_ujian_title')) + '</h2>' +
-        '<p class="muted mb-2">' + esc(t('s_ujian_sub')) + '</p>' +
+      var html = '<div class="page-toolbar-card"><div><h2 style="margin:0 0 2px;">' + esc(t('s_ujian_title')) + '</h2>' +
+        '<div class="small muted">' + esc(t('s_ujian_sub')) + '</div></div></div>' +
         renderSiswaAssessmentCards(list, t('s_no_exams'));
       document.getElementById('siswaMain').innerHTML = html;
     });
@@ -2328,15 +2556,19 @@
 
   function loadSiswaPengumuman() {
     gasCall('getPublicAnnouncements', {}).then(function (rows) {
-      var html = '<h2 class="mb-2">' + esc(t('nav_s_pengumuman')) + '</h2>';
+      var html = '<div class="page-toolbar-card"><h2 style="margin:0;">' + esc(t('nav_s_pengumuman')) + '</h2><span class="pill small">' + rows.length + '</span></div>';
       if (!rows.length) html += '<div class="card"><p class="muted">' + esc(t('s_no_ann')) + '</p></div>';
-      rows.forEach(function (a) {
-        var disp = annDisplay(a);
-        html += '<div class="card mb-1">' +
-          '<div class="flex justify-between items-center mb-1"><strong>' + (a.penting ? '⭐ ' : '📢 ') + esc(disp.judul) + '</strong><span class="small muted">' + esc(a.tgl_publikasi) + '</span></div>' +
-          '<p style="margin:0;">' + esc(disp.isi) + '</p>' +
-        '</div>';
-      });
+      else {
+        html += '<div class="card">';
+        rows.forEach(function (a) {
+          var disp = annDisplay(a);
+          html += '<div class="staff-ann-item ' + (a.penting ? 'ann-important' : '') + '">' +
+            '<div class="flex justify-between items-center flex-wrap gap-1 mb-1"><strong>' + (a.penting ? '⭐ ' : '📢 ') + esc(disp.judul) + '</strong><span class="pill small pill-muted">' + esc(a.tgl_publikasi) + '</span></div>' +
+            '<p class="small" style="margin:0;">' + esc(disp.isi) + '</p>' +
+          '</div>';
+        });
+        html += '</div>';
+      }
       document.getElementById('siswaMain').innerHTML = html;
     });
   }
@@ -3515,7 +3747,7 @@
         '</div>' +
       '</div>';
 
-      html += '<div class="flex justify-between items-center flex-wrap gap-1 mb-2 no-print">' +
+      html += '<div class="page-toolbar-card no-print">' +
         '<div class="flex items-center gap-1"><label class="small"><strong>' + esc(t('lbl_filter_class')) + '</strong></label>' +
         '<select class="form-control" style="width:auto;" onchange="loadGuruRekap(this.value)">' +
           '<option value="">' + esc(t('all_classes_scope')) + '</option>' +
@@ -3830,7 +4062,7 @@
   // --- Admin: Hak Akses 6 Guru (HakGuru) ---
   function loadAdminHakGuru() {
     gasCall('admin.getGuruPermissions', {}).then(function (d) {
-      var html = '<p class="muted mb-2">' + esc(t('ad_hak_desc')) + '</p><div class="grid">';
+      var html = '<div class="page-toolbar-card"><p class="muted" style="margin:0;">' + esc(t('ad_hak_desc')) + '</p></div><div class="grid">';
       d.gurus.forEach(function (item) {
         var g = item.guru;
         html += '<div class="card" id="hgCard_' + esc(g.id) + '">' +
