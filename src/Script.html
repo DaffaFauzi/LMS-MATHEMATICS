@@ -718,6 +718,7 @@
     else if (view === 'ujian') loadSiswaUjian();
     else if (view === 'nilai') loadSiswaNilai();
     else if (view === 'pengumuman') loadSiswaPengumuman();
+    else if (view === 'forum') loadSiswaForum();
     else if (view === 'profil') main.innerHTML = renderProfileHtml();
   }
 
@@ -785,9 +786,6 @@
       }
       html += '</div></div>';
 
-      APP._forumThreads = d.forumThreads || [];
-      html += '<div id="forumCardContainer" class="mt-2">' + renderForumCardInner() + '</div>';
-
       if (d.announcements && d.announcements.length) {
         html += '<div class="card mt-2"><h3>' + esc(t('s_latest_ann')) + '</h3>';
         d.announcements.forEach(function (a) {
@@ -802,6 +800,15 @@
   }
 
   // === Forum Diskusi Kelas (Siswa, Guru, Admin) ===
+  function loadSiswaForum() {
+    document.getElementById('siswaMain').innerHTML = renderSkeletonHtml(3);
+    gasCall('forum.list', {}, { silent: true }).then(function (threads) {
+      APP._forumThreads = threads || [];
+      document.getElementById('siswaMain').innerHTML =
+        '<div id="forumCardContainer">' + renderForumCardInner() + '</div>';
+    });
+  }
+
   function roleBadgeHtml(role) {
     var r = String(role || 'siswa').toLowerCase();
     var cls = r === 'admin' ? 'pill-purple' : (r === 'guru' ? 'pill-success' : '');
@@ -846,7 +853,9 @@
     if (!filtered.length) {
       html += '<div class="card-soft muted">' + esc(t('forum_empty')) + '</div>';
     } else {
-      filtered.slice(0, 8).forEach(function (th) {
+      var isFullForumView = APP.user && APP.user.role === 'siswa' && APP.activeSiswaView === 'forum';
+      var listToRender = isFullForumView ? filtered : filtered.slice(0, 8);
+      listToRender.forEach(function (th) {
         var canDel = APP.user && (String(th.penulis_id) === String(APP.user.id) || APP.user.role !== 'siswa');
         var snip = String(th.isi || '');
         if (snip.length > 160) snip = snip.slice(0, 160) + '...';

@@ -451,6 +451,8 @@ function run() {
     const rendered = env.call('doGet', {}).getContent();
     assert.ok(rendered.includes('ic-chat'));
     assert.ok(rendered.includes('dev-avatar'));
+    assert.ok(rendered.includes('data-sview="forum"'), 'Tab Forum Diskusi wajib ada di navigasi siswa');
+    assert.ok(rendered.includes('loadSiswaForum'), 'Fungsi loadSiswaForum wajib ada');
     assert.ok(rendered.includes('renderForumCardInner'));
     assert.ok(rendered.includes('renderDeveloperProfileCard'));
   });
