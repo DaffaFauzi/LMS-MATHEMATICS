@@ -28,6 +28,7 @@
     _forumThreads: [],
     _forumActiveId: null,
     _forumReplyTo: null,
+    _forumPendingImg: null,
     _forumLiveTimer: null,
     _forumLiveSig: '',
     _forumPollingBusy: false,
@@ -1054,8 +1055,8 @@
 
   function forumThreadsSignature(threads) {
     return (threads || []).map(function (th) {
-      var repSig = (th.balasan || []).map(function (r) { return r.id; }).join(',');
-      return th.id + ':' + (th.jumlah_balasan || 0) + ':' + (th.terakhir_aktif || '') + ':' + repSig;
+      var repSig = (th.balasan || []).map(function (r) { return r.id + (r.gambar_url ? ':img' : ''); }).join(',');
+      return th.id + ':' + (th.jumlah_balasan || 0) + ':' + (th.terakhir_aktif || '') + ':' + (th.gambar_url ? '1' : '0') + ':' + repSig;
     }).join('|');
   }
 
@@ -1066,6 +1067,7 @@
     }
     APP._forumPollingBusy = false;
     APP._forumReplyTo = null;
+    APP._forumPendingImg = null;
   }
 
   function isOnLiveForumPage() {
@@ -1252,7 +1254,9 @@
             '<div class="forum-chat-messages" id="forumChatMessages"></div>' +
             '<div class="chat-composer" id="forumChatComposer">' +
               '<div id="forumReplyBar" class="chat-reply-bar hidden"></div>' +
+              '<div id="forumImgBar" class="chat-img-bar hidden"></div>' +
               '<div class="chat-composer-row">' +
+                '<label class="btn btn-outline chat-attach-btn" title="' + esc(t('forum_attach_img')) + '" aria-label="' + esc(t('forum_attach_img')) + '">📷<input type="file" accept="image/*" style="display:none;" onchange="uploadImageOrPdf(this,\'forum\',onForumChatImgUploaded)"/></label>' +
                 '<textarea id="forumChatInput" class="form-control" rows="1" maxlength="2000" placeholder="' + esc(t('forum_chat_ph')) + '" oninput="autoGrowChatInput(this)" onkeydown="handleForumChatKey(event)"></textarea>' +
                 '<button type="button" class="btn" id="btnForumSendChat" onclick="sendLiveForumChat()">' + esc(t('forum_send_reply')) + '</button>' +
               '</div>' +
@@ -1332,7 +1336,8 @@
           '</div>' +
           '<button type="button" class="chat-reply-btn" onclick="setForumReplyTo(\'' + esc(active.id) + '\')">↩ ' + esc(t('forum_reply_btn')) + '</button>' +
         '</div>' +
-        '<div style="white-space:pre-wrap;line-height:1.55;">' + esc(active.isi) + '</div>' +
+        (active.gambar_url ? '<div class="mb-1">' + renderIllustrationHtml(active.gambar_url, active.judul, 240) + '</div>' : '') +
+        (active.isi ? '<div style="white-space:pre-wrap;line-height:1.55;">' + esc(active.isi) + '</div>' : '') +
       '</div>';
 
     if (!replies.length) {
@@ -1353,6 +1358,10 @@
             '<div style="opacity:0.9;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' + esc(qSnip) + '</div>' +
           '</div>';
         }
+        var msgImgHtml = '';
+        if (rep.gambar_url) {
+          msgImgHtml = '<img class="chat-msg-img" src="' + esc(normalizeImageUrl(rep.gambar_url)) + '" data-orig-src="' + esc(rep.gambar_url) + '" alt="Lampiran" title="' + esc(t('img_zoom_hint')) + '" onerror="handleDriveImgError(this,false)" onclick="openImageLightbox(this.src)"/>';
+        }
         chatHtml +=
           '<div class="chat-msg-row ' + (isMe ? 'chat-me' : 'chat-other') + '" id="chatMsg_' + esc(rep.id) + '">' +
             '<div class="chat-avatar ' + avCls + '">' + esc(forumInitials(rep.penulis_nama)) + '</div>' +
@@ -1365,7 +1374,8 @@
                   (canDelRep ? '<button type="button" title="' + esc(t('btn_delete')) + '" style="border:none;background:transparent;color:inherit;cursor:pointer;font-weight:800;padding:0 4px;opacity:0.8;" onclick="deleteForumPostUi(\'' + esc(rep.id) + '\',\'' + esc(active.id) + '\')">×</button>' : '') +
                 '</div>' +
               '</div>' +
-              '<div class="small" style="white-space:pre-wrap;line-height:1.5;">' + esc(rep.isi) + '</div>' +
+              msgImgHtml +
+              (rep.isi ? '<div class="small" style="white-space:pre-wrap;line-height:1.5;">' + esc(rep.isi) + '</div>' : '') +
             '</div>' +
           '</div>';
       });
@@ -1374,6 +1384,7 @@
     var wasNearBottom = (msgEl.scrollHeight - msgEl.scrollTop - msgEl.clientHeight) < 80;
     msgEl.innerHTML = chatHtml;
     renderForumReplyBar();
+    renderForumImgBar();
     if (scrollToBottom || wasNearBottom || replies.length > (prevReplyCount || 0)) {
       msgEl.scrollTop = msgEl.scrollHeight;
     }
@@ -1382,7 +1393,44 @@
   function selectForumTopic(threadId) {
     APP._forumActiveId = threadId;
     APP._forumReplyTo = null;
+    APP._forumPendingImg = null;
     updateLiveForumPanels(true, 0);
+  }
+
+  function onForumChatImgUploaded(res) {
+    if (!res || !res.url) return;
+    APP._forumPendingImg = {
+      url: res.url,
+      preview: res.previewDataUrl || res.url,
+      name: res.name || 'Gambar'
+    };
+    renderForumImgBar();
+    var inp = document.getElementById('forumChatInput');
+    if (inp) inp.focus();
+  }
+
+  function clearForumPendingImg() {
+    APP._forumPendingImg = null;
+    renderForumImgBar();
+  }
+
+  function renderForumImgBar() {
+    var bar = document.getElementById('forumImgBar');
+    if (!bar) return;
+    var p = APP._forumPendingImg;
+    if (!p) {
+      bar.classList.add('hidden');
+      bar.innerHTML = '';
+      return;
+    }
+    bar.classList.remove('hidden');
+    bar.innerHTML =
+      '<div class="flex items-center gap-1" style="min-width:0;flex:1;">' +
+        '<img class="chat-img-thumb" src="' + esc(p.preview || p.url) + '" alt="Preview"/>' +
+        '<div style="min-width:0;"><div class="small" style="font-weight:800;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">' + esc(p.name) + '</div>' +
+        '<div class="small muted">' + esc(t('forum_img_ready')) + '</div></div>' +
+      '</div>' +
+      '<button type="button" class="chat-reply-btn" title="' + esc(t('forum_remove_img')) + '" onclick="clearForumPendingImg()">×</button>';
   }
 
   function autoGrowChatInput(el) {
@@ -1454,17 +1502,21 @@
     var inp = document.getElementById('forumChatInput');
     if (!inp || !APP._forumActiveId) return;
     var isi = String(inp.value || '').trim();
-    if (!isi) return;
+    var pendingImg = APP._forumPendingImg;
+    if (!isi && !pendingImg) return;
     var replyTarget = APP._forumReplyTo;
     var btn = document.getElementById('btnForumSendChat');
     if (btn) btn.disabled = true;
     inp.value = '';
     autoGrowChatInput(inp);
     APP._forumReplyTo = null;
+    APP._forumPendingImg = null;
     renderForumReplyBar();
+    renderForumImgBar();
     gasCall('forum.create', {
       parent_id: APP._forumActiveId,
       reply_to_id: replyTarget ? replyTarget.id : '',
+      gambar_url: pendingImg ? pendingImg.url : '',
       isi: isi
     }, { silent: true })
       .then(function () {
@@ -1474,7 +1526,9 @@
       .catch(function () {
         if (btn) btn.disabled = false;
         APP._forumReplyTo = replyTarget;
+        APP._forumPendingImg = pendingImg;
         renderForumReplyBar();
+        renderForumImgBar();
         inp.value = isi;
         autoGrowChatInput(inp);
       });
@@ -1592,9 +1646,26 @@
       '</div>' +
       '<div class="form-group"><label class="form-label">' + esc(t('forum_topic_title_lbl')) + '</label><input id="frmNewJudul" class="form-control" maxlength="140" placeholder="' + esc(t('forum_topic_title_ph')) + '"/></div>' +
       '<div class="form-group"><label class="form-label">' + esc(t('forum_topic_body_lbl')) + '</label><textarea id="frmNewIsi" class="form-control" rows="4" maxlength="2000" placeholder="' + esc(t('forum_topic_body_ph')) + '"></textarea></div>' +
+      '<div class="form-group"><label class="form-label">' + esc(t('forum_img_label')) + '</label>' +
+        '<div class="input-action-row"><input id="frmNewImg" class="form-control" placeholder="https://... atau unggah gambar"/>' +
+          '<label class="btn btn-sm btn-outline">' + esc(t('btn_upload')) + '<input type="file" accept="image/*" style="display:none;" onchange="uploadImageOrPdf(this,\'forum\',onNewForumTopicImgUploaded)"/></label>' +
+        '</div>' +
+        '<div id="frmNewImgPrev" class="mt-1 hidden"></div>' +
+      '</div>' +
       '<div class="modal-foot"><button class="btn btn-outline" onclick="closeModal()">' + esc(t('btn_cancel')) + '</button>' +
       '<button class="btn" onclick="submitNewForumTopic()">' + esc(t('forum_send_topic')) + '</button></div>'
     );
+  }
+
+  function onNewForumTopicImgUploaded(r) {
+    if (!r) return;
+    var inp = document.getElementById('frmNewImg');
+    if (inp) inp.value = r.url || '';
+    var p = document.getElementById('frmNewImgPrev');
+    if (p) {
+      p.innerHTML = '<img class="chat-img-thumb" src="' + esc(r.previewDataUrl || r.url) + '" alt="Preview"/>';
+      p.classList.remove('hidden');
+    }
   }
 
   function syncNewForumSubBabOpts() {
@@ -1609,8 +1680,9 @@
     var materiId = document.getElementById('frmNewMateri') ? document.getElementById('frmNewMateri').value : '';
     var judul = document.getElementById('frmNewJudul').value;
     var isi = document.getElementById('frmNewIsi').value;
+    var gambarUrl = document.getElementById('frmNewImg') ? document.getElementById('frmNewImg').value : '';
     showConfirmModal(t('cfm_forum_topic_t'), t('cfm_forum_topic_m'), t('cfm_add_ok'), function () {
-      gasCall('forum.create', { bab_no: babNo, materi_id: materiId, judul: judul, isi: isi }).then(function (created) {
+      gasCall('forum.create', { bab_no: babNo, materi_id: materiId, judul: judul, isi: isi, gambar_url: gambarUrl }).then(function (created) {
         closeModal();
         showToast(t('forum_toast_topic'), 'success');
         if (created && created.id) APP._forumActiveId = created.id;
@@ -2680,7 +2752,9 @@
             '<div class="forum-chat-messages" id="forumChatMessages"></div>' +
             '<div class="chat-composer" id="forumChatComposer">' +
               '<div id="forumReplyBar" class="chat-reply-bar hidden"></div>' +
+              '<div id="forumImgBar" class="chat-img-bar hidden"></div>' +
               '<div class="chat-composer-row">' +
+                '<label class="btn btn-outline chat-attach-btn" title="' + esc(t('forum_attach_img')) + '" aria-label="' + esc(t('forum_attach_img')) + '">📷<input type="file" accept="image/*" style="display:none;" onchange="uploadImageOrPdf(this,\'forum\',onForumChatImgUploaded)"/></label>' +
                 '<textarea id="forumChatInput" class="form-control" rows="1" maxlength="2000" placeholder="' + esc(t('forum_chat_ph')) + '" oninput="autoGrowChatInput(this)" onkeydown="handleForumChatKey(event)"></textarea>' +
                 '<button type="button" class="btn" id="btnForumSendChat" onclick="sendLiveForumChat()">' + esc(t('forum_send_reply')) + '</button>' +
               '</div>' +

@@ -428,10 +428,26 @@ function run() {
     assert.strictEqual(quoteReply.reply_to_id, reply.id);
     assert.ok(quoteReply.reply_to_isi.includes('20 + 15 = 35'));
 
+    // Upload & kirim gambar di forum diskusi (bisa oleh siswa maupun guru, termasuk kirim gambar saja tanpa teks)
+    const upForumSiswa = env.call('apiCall', 'guru.uploadFile', {
+      folder: 'forum',
+      fileName: 'coretan_soal.png',
+      mimeType: 'image/png',
+      base64Data: Buffer.from('fakepngforum').toString('base64')
+    }, siswa1.token);
+    assert.ok(upForumSiswa.id && upForumSiswa.url.includes('drive.google.com/thumbnail?id='));
+    const imgReply = env.call('apiCall', 'forum.create', {
+      parent_id: topic.id,
+      gambar_url: upForumSiswa.url,
+      isi: ''
+    }, siswa1.token);
+    assert.strictEqual(imgReply.gambar_url, upForumSiswa.url);
+
     const filtered = env.call('apiCall', 'forum.list', { babNo: 2 }, siswa1.token);
     const foundTopic = filtered.find(t => t.id === topic.id);
-    assert.ok(foundTopic && foundTopic.jumlah_balasan === 2);
+    assert.ok(foundTopic && foundTopic.jumlah_balasan === 3);
     assert.strictEqual(foundTopic.balasan[1].reply_to_id, reply.id);
+    assert.strictEqual(foundTopic.balasan[2].gambar_url, upForumSiswa.url);
 
     // Siswa lain tidak boleh menghapus topik milik siswa1
     assert.throws(() => env.call('apiCall', 'forum.delete', { id: topic.id }, siswa4.token), /Akses ditolak/);
@@ -534,6 +550,8 @@ function run() {
     assert.ok(rendered.includes('sendLiveForumChat'), 'Live chat composer forum wajib ada');
     assert.ok(rendered.includes('setForumReplyTo'), 'Fitur reply chat tertentu wajib ada');
     assert.ok(rendered.includes('forumReplyBar'), 'Bar pratinjau reply chat wajib ada');
+    assert.ok(rendered.includes('onForumChatImgUploaded'), 'Upload gambar di live chat forum wajib ada');
+    assert.ok(rendered.includes('forumImgBar'), 'Bar pratinjau gambar forum wajib ada');
     assert.ok(rendered.includes('staff-hero'), 'Hero banner modern Guru/Admin wajib ada');
     assert.ok(rendered.includes('stat-card'), 'Kartu KPI modern Guru/Admin wajib ada');
     assert.ok(rendered.includes('parent-report-banner'), 'Banner laporan orang tua modern wajib ada');

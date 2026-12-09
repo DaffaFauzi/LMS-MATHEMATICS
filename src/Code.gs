@@ -258,11 +258,12 @@ function handleUploadFile(session, payload) {
     materi: 'Materi',
     soal: 'Soal',
     tugas: 'Tugas',
-    profil: 'Profil'
+    profil: 'Profil',
+    forum: 'Forum'
   };
   var sub = folderMap[payload.folder] || 'Umum';
-  if (session.user.role === 'siswa' && sub !== 'Tugas' && sub !== 'Profil') {
-    throw new Error('Siswa hanya dapat mengunggah file untuk Tugas atau Profil.');
+  if (session.user.role === 'siswa' && sub !== 'Tugas' && sub !== 'Profil' && sub !== 'Forum') {
+    throw new Error('Siswa hanya dapat mengunggah file untuk Tugas, Profil, atau Forum.');
   }
   if (session.user.role === 'guru') {
     // Guru mengunggah sesuai konteks

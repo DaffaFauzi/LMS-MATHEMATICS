@@ -26,7 +26,7 @@ var SCHEMA_SHEETS = {
 };
 
 var EXTRA_SHEET_HEADERS = {
-  Diskusi: ['id', 'dibuat_pada', 'diubah_pada', 'kelas_id', 'bab_no', 'materi_id', 'materi_judul', 'penulis_id', 'penulis_nama', 'penulis_role', 'parent_id', 'reply_to_id', 'reply_to_nama', 'reply_to_isi', 'judul', 'isi']
+  Diskusi: ['id', 'dibuat_pada', 'diubah_pada', 'kelas_id', 'bab_no', 'materi_id', 'materi_judul', 'penulis_id', 'penulis_nama', 'penulis_role', 'parent_id', 'reply_to_id', 'reply_to_nama', 'reply_to_isi', 'judul', 'isi', 'gambar_url']
 };
 
 var CACHEABLE_SHEETS = {

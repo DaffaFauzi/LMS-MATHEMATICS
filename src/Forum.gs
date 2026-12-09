@@ -86,6 +86,7 @@ function forumListThreads(session, babNo, materiId) {
       penulis_role: root.penulis_role || 'siswa',
       judul: root.judul || '',
       isi: root.isi || '',
+      gambar_url: String(root.gambar_url || ''),
       dibuat_pada: root.dibuat_pada || '',
       terakhir_aktif: lastTime,
       jumlah_balasan: replies.length,
@@ -100,6 +101,7 @@ function forumListThreads(session, babNo, materiId) {
           penulis_nama: rep.penulis_nama || 'Pengguna',
           penulis_role: rep.penulis_role || 'siswa',
           isi: rep.isi || '',
+          gambar_url: String(rep.gambar_url || ''),
           dibuat_pada: rep.dibuat_pada || ''
         };
       })
@@ -116,8 +118,12 @@ function forumCreatePost(session, payload) {
   payload = payload || {};
   var parentId = String(payload.parent_id || '').trim();
   var isi = String(payload.isi || '').trim();
-  if (!isi) {
-    throw new Error('Isi pesan diskusi wajib diisi.');
+  var gambarUrl = String(payload.gambar_url || '').trim();
+  if (gambarUrl && !isSafeUrl(gambarUrl)) {
+    throw new Error('Tautan gambar diskusi tidak valid.');
+  }
+  if (!isi && !gambarUrl) {
+    throw new Error('Isi pesan atau gambar diskusi wajib diisi.');
   }
   if (isi.length > 2000) {
     isi = isi.slice(0, 2000);
@@ -151,7 +157,7 @@ function forumCreatePost(session, payload) {
       if (targetMsg && (String(targetMsg.id) === String(parent.id) || String(targetMsg.parent_id || '') === String(parent.id))) {
         replyToId = String(targetMsg.id);
         replyToNama = String(targetMsg.penulis_nama || 'Pengguna').slice(0, 80);
-        replyToIsi = String(targetMsg.isi || '').trim().slice(0, 140);
+        replyToIsi = String(targetMsg.isi || '').trim().slice(0, 140) || (targetMsg.gambar_url ? '[Gambar]' : '');
       }
     }
   } else {
@@ -203,7 +209,8 @@ function forumCreatePost(session, payload) {
     reply_to_nama: replyToNama,
     reply_to_isi: replyToIsi,
     judul: judul,
-    isi: isi
+    isi: isi,
+    gambar_url: gambarUrl
   }, 'DSK');
 
   writeLog(session.user, parentId ? 'FORUM_BALAS' : 'FORUM_BUAT_TOPIK', created.id, judul || parentId);
