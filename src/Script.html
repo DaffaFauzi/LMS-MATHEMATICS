@@ -1413,11 +1413,11 @@
       babOpts += '<option value="' + b + '" ' + (String(APP.forumFilterBab) === String(b) ? 'selected' : '') + '>' + esc(t('bab_n', { n: b })) + (bObj ? ' — ' + esc(babTitle(b, bObj.judul)) : '') + '</option>';
     }
     openModal(
-      '<h3 style="display:flex;align-items:center;gap:8px;"><svg width="20" height="20"><use href="#ic-chat"></use></svg> ' + esc(t('forum_new_btn').replace('+ ', '')) + '</h3>' +
+      '<div class="modal-head"><h3 style="display:flex;align-items:center;gap:8px;"><svg width="20" height="20"><use href="#ic-chat"></use></svg> ' + esc(t('forum_new_btn').replace('+ ', '')) + '</h3></div>' +
       '<div class="form-group"><label class="form-label">' + esc(t('forum_topic_bab_lbl')) + '</label><select id="frmNewBab" class="form-control">' + babOpts + '</select></div>' +
       '<div class="form-group"><label class="form-label">' + esc(t('forum_topic_title_lbl')) + '</label><input id="frmNewJudul" class="form-control" maxlength="140" placeholder="' + esc(t('forum_topic_title_ph')) + '"/></div>' +
       '<div class="form-group"><label class="form-label">' + esc(t('forum_topic_body_lbl')) + '</label><textarea id="frmNewIsi" class="form-control" rows="4" maxlength="2000" placeholder="' + esc(t('forum_topic_body_ph')) + '"></textarea></div>' +
-      '<div class="flex justify-between mt-2"><button class="btn btn-outline" onclick="closeModal()">' + esc(t('btn_cancel')) + '</button>' +
+      '<div class="modal-foot"><button class="btn btn-outline" onclick="closeModal()">' + esc(t('btn_cancel')) + '</button>' +
       '<button class="btn" onclick="submitNewForumTopic()">' + esc(t('forum_send_topic')) + '</button></div>'
     );
   }
@@ -2310,7 +2310,7 @@
     var isDataUri = curFoto.indexOf('data:image/') === 0;
     APP._pendingDevFoto = isDataUri ? curFoto : null;
     openModal(
-      '<h3 style="display:flex;align-items:center;gap:8px;"><svg width="20" height="20"><use href="#ic-user"></use></svg> ' + esc(t('dev_edit_btn')) + '</h3>' +
+      '<div class="modal-head"><h3 style="display:flex;align-items:center;gap:8px;"><svg width="20" height="20"><use href="#ic-user"></use></svg> ' + esc(t('dev_edit_btn')) + '</h3></div>' +
       '<div class="flex items-center gap-2 mb-2 flex-wrap">' +
         '<div class="dev-photo-box" id="devEditPhotoPreview" style="width:88px;height:88px;">' + renderDevPhotoHtml(curFoto, dev.nama) + '</div>' +
         '<div style="flex:1;min-width:210px;">' +
@@ -2332,7 +2332,7 @@
         '<div class="form-group"><label class="form-label">' + esc(t('dev_email_lbl')) + '</label><input id="devEmail" class="form-control" maxlength="120" value="' + esc(dev.email || '') + '"/></div>' +
       '</div>' +
       '<div class="form-group"><label class="form-label">' + esc(t('dev_bio_lbl')) + '</label><textarea id="devBio" class="form-control" rows="4" maxlength="2000">' + esc(dev.biografi || '') + '</textarea></div>' +
-      '<div class="flex justify-between mt-2"><button class="btn btn-outline" onclick="closeModal()">' + esc(t('btn_cancel')) + '</button>' +
+      '<div class="modal-foot"><button class="btn btn-outline" onclick="closeModal()">' + esc(t('btn_cancel')) + '</button>' +
       '<button class="btn" onclick="saveDeveloperProfile()">' + esc(t('btn_save')) + '</button></div>'
     );
   }
@@ -2394,12 +2394,21 @@
     });
   }
 
+  function kelasBadgeHtml(kid) {
+    var v = String(kid || '').trim();
+    if (!v) return '<span class="muted">-</span>';
+    if (v === '*') return '<span class="pill small pill-purple">' + esc(t('all_classes')) + '</span>';
+    var found = (APP.kelasList || []).find(function (k) { return k.id === v; });
+    var label = found ? kelasLabel(found) : (v === 'KLS-3A' ? t('siswa_kelas_default') : v);
+    return '<span class="pill small pill-muted">' + esc(label) + '</span>';
+  }
+
   // --- Guru: Materi, Editor Visual & Identitas Bab ---
   function loadGuruMateri(babFilter) {
     APP.activeStaffParam = babFilter || null;
     gasCall('guru.getMateri', { babNo: babFilter || null }).then(function (list) {
       var allowedBabs = APP.user.role === 'admin' ? [1, 2, 3, 4, 5] : (APP.permissions.bab_ids || []);
-      var html = '<div class="flex justify-between items-center flex-wrap gap-1 mb-2">' +
+      var html = '<div class="page-toolbar-card">' +
         '<div class="flex flex-wrap gap-1">' +
           '<button class="btn btn-sm ' + (!babFilter ? '' : 'btn-outline') + '" onclick="loadGuruMateri()">' + esc(t('all_babs')) + '</button>' +
           allowedBabs.map(function (b) {
@@ -2414,10 +2423,16 @@
 
       html += '<div class="card"><div class="ms-table-wrap"><table class="ms-table"><thead><tr><th>' + esc(t('th_bab')) + '</th><th>' + esc(t('th_order')) + '</th><th>' + esc(t('th_title')) + '</th><th>' + esc(t('th_class')) + '</th><th>' + esc(t('th_status')) + '</th><th>' + esc(t('th_action')) + '</th></tr></thead><tbody>';
       list.forEach(function (m) {
-        var stLbl = m.status === 'terbit' ? t('opt_published') : t('opt_draft');
-        html += '<tr><td>' + esc(t('bab_n', { n: m.bab_no })) + '</td><td>' + m.urutan + '</td><td><strong>' + esc(m.judul) + '</strong></td><td>' + esc(m.kelas_id) + '</td><td><span class="pill">' + esc(stLbl) + '</span></td>' +
-          '<td class="flex gap-1"><button class="btn btn-sm btn-outline" onclick=\'openMateriFormModal(' + JSON.stringify(m).replace(/'/g, '&#39;') + ')\'>' + esc(t('btn_edit')) + '</button>' +
-          '<button class="btn btn-sm btn-danger" onclick="deleteGuruMateri(\'' + esc(m.id) + '\')">' + esc(t('btn_delete')) + '</button></td></tr>';
+        var isPub = m.status === 'terbit';
+        var stLbl = isPub ? t('opt_published') : t('opt_draft');
+        html += '<tr>' +
+          '<td><span class="pill small">' + esc(t('bab_n', { n: m.bab_no })) + '</span></td>' +
+          '<td><span class="order-badge">' + m.urutan + '</span></td>' +
+          '<td><strong>' + esc(m.judul) + '</strong>' + (m.deskripsi ? '<div class="small muted">' + esc(String(m.deskripsi).slice(0, 90)) + '</div>' : '') + '</td>' +
+          '<td>' + kelasBadgeHtml(m.kelas_id) + '</td>' +
+          '<td><span class="pill small ' + (isPub ? 'pill-success' : 'pill-warn') + '">' + esc(stLbl) + '</span></td>' +
+          '<td><div class="table-actions"><button class="btn btn-sm btn-outline" onclick=\'openMateriFormModal(' + JSON.stringify(m).replace(/'/g, '&#39;') + ')\'>' + esc(t('btn_edit')) + '</button>' +
+          '<button class="btn btn-sm btn-danger" onclick="deleteGuruMateri(\'' + esc(m.id) + '\')">' + esc(t('btn_delete')) + '</button></div></td></tr>';
       });
       html += '</tbody></table></div></div>';
       document.getElementById('staffMain').innerHTML = html;
@@ -2462,7 +2477,7 @@
       }).join('');
 
     openModal(
-      '<div class="flex justify-between items-center mb-1"><h3>' + esc(m.id ? t('st_edit_materi') : t('st_new_materi')) + '</h3>' +
+      '<div class="modal-head"><h3>' + esc(m.id ? t('st_edit_materi') : t('st_new_materi')) + '</h3>' +
       '<button type="button" class="btn btn-sm btn-outline" onclick="previewMateriModal()">' + esc(t('btn_preview')) + '</button></div>' +
       '<div class="grid grid-3">' +
         '<div class="form-group"><label class="form-label">' + esc(t('th_bab')) + '</label><select id="matBab" class="form-control">' +
@@ -2479,9 +2494,9 @@
             '<button type="button" class="btn btn-sm btn-outline" onclick="execMatCmd(\'bold\')"><strong>B</strong> ' + esc(t('btn_bold')) + '</button>' +
             '<button type="button" class="btn btn-sm btn-outline" onclick="execMatCmd(\'italic\')"><em>I</em> ' + esc(t('btn_italic')) + '</button>' +
             '<button type="button" class="btn btn-sm btn-outline" onclick="execMatCmd(\'insertUnorderedList\')">' + esc(t('btn_list')) + '</button>' +
-            '<button type="button" class="btn btn-sm btn-outline" onclick="insertMatRich(\'<div class=\\\"ms-table-wrap\\\"><table class=\\\"ms-table\\\"><thead><tr><th>A</th><th>B</th></tr></thead><tbody><tr><td>1</td><td>2</td></tr></tbody></table></div><p></p>\')">' + esc(t('btn_add_table')) + '</button>' +
-            '<button type="button" class="btn btn-sm btn-outline" onclick="insertMatRich(\'<div class=\\\"susun-pendek\\\"><div class=\\\"sp-row\\\">23</div><div class=\\\"sp-row\\\">+ 16</div><div class=\\\"sp-line\\\"></div><div class=\\\"sp-row sp-res\\\">39</div></div><p></p>\')">' + esc(t('btn_add_susun')) + '</button>' +
-            '<button type="button" class="btn btn-sm btn-outline" onclick="insertMatRich(\'[[TURUS5]] \')">' + esc(t('btn_add_tally')) + '</button>' +
+            '<button type="button" class="btn btn-sm btn-outline" onclick="insertMatPreset(\'table\')">' + esc(t('btn_add_table')) + '</button>' +
+            '<button type="button" class="btn btn-sm btn-outline" onclick="insertMatPreset(\'susun\')">' + esc(t('btn_add_susun')) + '</button>' +
+            '<button type="button" class="btn btn-sm btn-outline" onclick="insertMatPreset(\'tally\')">' + esc(t('btn_add_tally')) + '</button>' +
             '<button type="button" class="btn btn-sm btn-outline" onclick="toggleMatSourceMode()">' + esc(t('btn_toggle_src')) + '</button>' +
           '</div>' +
           '<div id="matVisualEditor" class="wysiwyg-area" contenteditable="true">' + (m.isi_html || '<p></p>') + '</div>' +
@@ -2489,17 +2504,27 @@
         '</div>' +
       '</div>' +
       '<div class="grid grid-2">' +
-        '<div class="form-group"><label class="form-label">' + esc(t('lbl_img_url')) + '</label><div class="flex flex-wrap gap-1"><input id="matImg" class="form-control" style="flex:1;" value="' + esc(m.gambar_url) + '"/>' +
+        '<div class="form-group"><label class="form-label">' + esc(t('lbl_img_url')) + '</label><div class="input-action-row"><input id="matImg" class="form-control" value="' + esc(m.gambar_url) + '"/>' +
           '<label class="btn btn-sm btn-outline">' + esc(t('btn_upload')) + '<input type="file" accept="image/*" style="display:none;" onchange="uploadImageOrPdf(this,\'materi\',function(r){document.getElementById(\'matImg\').value=r.url;})"/></label>' +
           '<button type="button" class="btn btn-sm btn-outline" onclick="openSvgGalleryPicker(\'matImg\')">' + esc(t('btn_pick_svg')) + '</button></div></div>' +
-        '<div class="form-group"><label class="form-label">' + esc(t('lbl_pdf_url')) + '</label><div class="flex gap-1"><input id="matPdf" class="form-control" value="' + esc(m.pdf_url) + '"/><label class="btn btn-sm btn-outline">' + esc(t('btn_upload')) + '<input type="file" accept=".pdf" style="display:none;" onchange="uploadImageOrPdf(this,\'materi\',function(r){document.getElementById(\'matPdf\').value=r.viewUrl;})"/></label></div></div>' +
+        '<div class="form-group"><label class="form-label">' + esc(t('lbl_pdf_url')) + '</label><div class="input-action-row"><input id="matPdf" class="form-control" value="' + esc(m.pdf_url) + '"/><label class="btn btn-sm btn-outline">' + esc(t('btn_upload')) + '<input type="file" accept=".pdf" style="display:none;" onchange="uploadImageOrPdf(this,\'materi\',function(r){document.getElementById(\'matPdf\').value=r.viewUrl;})"/></label></div></div>' +
       '</div>' +
       '<div class="grid grid-2">' +
         '<div class="form-group"><label class="form-label">' + esc(t('lbl_yt_url')) + '</label><input id="matYt" class="form-control" value="' + esc(m.video_url) + '" placeholder="https://www.youtube.com/watch?v=..."/></div>' +
         '<div class="form-group"><label class="form-label">' + esc(t('th_status')) + '</label><select id="matStatus" class="form-control"><option value="terbit" ' + (m.status === 'terbit' ? 'selected' : '') + '>' + esc(t('opt_published')) + '</option><option value="draft" ' + (m.status === 'draft' ? 'selected' : '') + '>' + esc(t('opt_draft')) + '</option></select></div>' +
       '</div>' +
-      '<div class="flex justify-between mt-2"><button class="btn btn-outline" onclick="closeModal()">' + esc(t('btn_cancel')) + '</button><button class="btn" onclick="saveGuruMateri(\'' + esc(m.id || '') + '\')">' + esc(t('btn_save_materi')) + '</button></div>'
+      '<div class="modal-foot"><button class="btn btn-outline" onclick="closeModal()">' + esc(t('btn_cancel')) + '</button><button class="btn" onclick="saveGuruMateri(\'' + esc(m.id || '') + '\')">' + esc(t('btn_save_materi')) + '</button></div>'
     );
+  }
+
+  function insertMatPreset(kind) {
+    if (kind === 'table') {
+      insertMatRich('<div class="ms-table-wrap"><table class="ms-table"><thead><tr><th>A</th><th>B</th></tr></thead><tbody><tr><td>1</td><td>2</td></tr></tbody></table></div><p></p>');
+    } else if (kind === 'susun') {
+      insertMatRich('<div class="susun-pendek"><div class="sp-row">23</div><div class="sp-row">+ 16</div><div class="sp-line"></div><div class="sp-row sp-res">39</div></div><p></p>');
+    } else if (kind === 'tally') {
+      insertMatRich('[[TURUS5]] ');
+    }
   }
 
   function getMateriEditorHtml() {
@@ -2597,16 +2622,17 @@
   // --- Guru: Tugas ---
   function loadGuruTugas() {
     gasCall('guru.getTugas', {}).then(function (list) {
-      var html = '<div class="flex justify-between items-center mb-2"><h3>' + esc(t('st_task_list')) + '</h3><button class="btn btn-sm" onclick="openTugasModal()">' + esc(t('st_add_task')) + '</button></div>';
+      var html = '<div class="page-toolbar-card"><h3 style="margin:0;">' + esc(t('st_task_list')) + '</h3><button class="btn btn-sm" onclick="openTugasModal()">' + esc(t('st_add_task')) + '</button></div>';
       if (!list.length) html += '<div class="card"><p class="muted">' + esc(t('st_no_tasks')) + '</p></div>';
       else {
         html += '<div class="card"><div class="ms-table-wrap"><table class="ms-table"><thead><tr><th>' + esc(t('th_title')) + '</th><th>' + esc(t('th_class')) + '</th><th>' + esc(t('th_bab')) + '</th><th>' + esc(t('th_due')) + '</th><th>' + esc(t('th_status')) + '</th><th>' + esc(t('th_action')) + '</th></tr></thead><tbody>';
         list.forEach(function (tg) {
-          var stLbl = tg.status === 'aktif' ? t('opt_active') : t('opt_closed');
-          html += '<tr><td><strong>' + esc(tg.judul) + '</strong></td><td>' + esc(tg.kelas_id) + '</td><td>' + esc(t('bab_n', { n: tg.bab_no })) + '</td><td>' + esc(tg.tenggat || '-') + '</td><td><span class="pill">' + esc(stLbl) + '</span></td>' +
-            '<td class="flex flex-wrap gap-1"><button class="btn btn-sm" onclick="openTugasSubmissions(\'' + esc(tg.id) + '\')">' + esc(t('btn_grade_subs')) + '</button>' +
+          var isAct = tg.status === 'aktif';
+          var stLbl = isAct ? t('opt_active') : t('opt_closed');
+          html += '<tr><td><strong>' + esc(tg.judul) + '</strong></td><td>' + kelasBadgeHtml(tg.kelas_id) + '</td><td><span class="pill small">' + esc(t('bab_n', { n: tg.bab_no })) + '</span></td><td>' + esc(tg.tenggat || '-') + '</td><td><span class="pill small ' + (isAct ? 'pill-success' : 'pill-warn') + '">' + esc(stLbl) + '</span></td>' +
+            '<td><div class="table-actions"><button class="btn btn-sm" onclick="openTugasSubmissions(\'' + esc(tg.id) + '\')">' + esc(t('btn_grade_subs')) + '</button>' +
             '<button class="btn btn-sm btn-outline" onclick=\'openTugasModal(' + JSON.stringify(tg).replace(/'/g, '&#39;') + ')\'>' + esc(t('btn_edit')) + '</button>' +
-            '<button class="btn btn-sm btn-danger" onclick="deleteGuruTugas(\'' + esc(tg.id) + '\')">' + esc(t('btn_delete')) + '</button></td></tr>';
+            '<button class="btn btn-sm btn-danger" onclick="deleteGuruTugas(\'' + esc(tg.id) + '\')">' + esc(t('btn_delete')) + '</button></div></td></tr>';
         });
         html += '</tbody></table></div></div>';
       }
@@ -2618,7 +2644,7 @@
     tg = tg || { kelas_id: (APP.kelasList[0] ? APP.kelasList[0].id : ''), bab_no: (APP.permissions.bab_ids[0] || 1), judul: '', instruksi: '', tenggat: '', skor_maks: 100, izinkan_file: true, status: 'aktif' };
     var allowedBabs = APP.user.role === 'admin' ? [1, 2, 3, 4, 5] : (APP.permissions.bab_ids || []);
     openModal(
-      '<h3>' + esc(tg.id ? t('st_edit_task') : t('st_new_task')) + '</h3>' +
+      '<div class="modal-head"><h3>' + esc(tg.id ? t('st_edit_task') : t('st_new_task')) + '</h3></div>' +
       '<div class="grid grid-2">' +
         '<div class="form-group"><label class="form-label">' + esc(t('th_class')) + '</label><select id="tgKelas" class="form-control">' +
           (APP.user.role === 'admin' ? '<option value="*">' + esc(t('all_classes')) + '</option>' : '') +
@@ -2635,8 +2661,8 @@
         '<div class="form-group"><label class="form-label">' + esc(t('lbl_max_score')) + '</label><input id="tgMaks" type="number" class="form-control" value="' + esc(tg.skor_maks) + '"/></div>' +
         '<div class="form-group"><label class="form-label">' + esc(t('th_status')) + '</label><select id="tgStatus" class="form-control"><option value="aktif" ' + (tg.status === 'aktif' ? 'selected' : '') + '>' + esc(t('opt_active')) + '</option><option value="tutup" ' + (tg.status === 'tutup' ? 'selected' : '') + '>' + esc(t('opt_closed')) + '</option></select></div>' +
       '</div>' +
-      '<label class="flex items-center gap-1 mb-2"><input type="checkbox" id="tgFile" ' + (tg.izinkan_file ? 'checked' : '') + '/> ' + esc(t('lbl_allow_file')) + '</label>' +
-      '<div class="flex justify-between"><button class="btn btn-outline" onclick="closeModal()">' + esc(t('btn_cancel')) + '</button><button class="btn" onclick="saveGuruTugas(\'' + esc(tg.id || '') + '\')">' + esc(t('btn_save')) + '</button></div>'
+      '<label class="flex items-center gap-1 mb-1"><input type="checkbox" id="tgFile" ' + (tg.izinkan_file ? 'checked' : '') + '/> ' + esc(t('lbl_allow_file')) + '</label>' +
+      '<div class="modal-foot"><button class="btn btn-outline" onclick="closeModal()">' + esc(t('btn_cancel')) + '</button><button class="btn" onclick="saveGuruTugas(\'' + esc(tg.id || '') + '\')">' + esc(t('btn_save')) + '</button></div>'
     );
   }
 
@@ -2750,16 +2776,17 @@
       var title = isLatihanMode ? t('st_latihan_list_title') : t('st_exam_list_title');
       var addBtn = isLatihanMode ? t('st_add_latihan') : t('st_add_exam');
 
-      var html = '<div class="flex justify-between items-center flex-wrap gap-1 mb-2"><h3>' + esc(title) + '</h3>' +
+      var html = '<div class="page-toolbar-card"><h3 style="margin:0;">' + esc(title) + '</h3>' +
         '<button class="btn btn-sm" onclick="openUjianEditor(null,\'' + esc(mode) + '\')">' + esc(addBtn) + '</button></div>' +
         '<div class="card"><div class="ms-table-wrap"><table class="ms-table"><thead><tr><th>' + esc(t('th_title')) + '</th><th>' + esc(t('th_category')) + '</th><th>' + esc(t('th_bab')) + '</th><th>' + esc(t('th_class')) + '</th><th>' + esc(t('th_questions')) + '</th><th>' + esc(t('th_duration')) + '</th><th>' + esc(t('th_status')) + '</th><th>' + esc(t('th_action')) + '</th></tr></thead><tbody>';
       filtered.forEach(function (u) {
-        var stLbl = u.status === 'aktif' ? t('opt_active') : t('opt_draft');
+        var isAct = u.status === 'aktif';
+        var stLbl = isAct ? t('opt_active') : t('opt_draft');
         var rc = u.rincian_soal || { pg: 0, isian_singkat: 0, essay: 0 };
-        html += '<tr><td><strong>' + esc(u.judul) + '</strong><div class="small muted">' + esc(t('s_soal_breakdown', { pg: rc.pg, isian: rc.isian_singkat, essay: rc.essay })) + '</div></td><td><span class="pill">' + esc(kategoriLabel(u.kategori)) + '</span></td><td>' + esc(t('bab_n', { n: u.bab_no })) + '</td><td>' + esc(u.kelas_id) + '</td><td>' + u.jumlah_soal + '</td><td>' + u.durasi_menit + ' m</td><td>' + esc(stLbl) + '</td>' +
-          '<td class="flex flex-wrap gap-1"><button class="btn btn-sm btn-outline" onclick="openUjianEditor(\'' + esc(u.id) + '\',\'' + esc(mode) + '\')">' + esc(t('btn_edit_pick')) + '</button>' +
+        html += '<tr><td><strong>' + esc(u.judul) + '</strong><div class="small muted">' + esc(t('s_soal_breakdown', { pg: rc.pg, isian: rc.isian_singkat, essay: rc.essay })) + '</div></td><td><span class="pill small">' + esc(kategoriLabel(u.kategori)) + '</span></td><td><span class="pill small pill-muted">' + esc(t('bab_n', { n: u.bab_no })) + '</span></td><td>' + kelasBadgeHtml(u.kelas_id) + '</td><td><span class="order-badge">' + u.jumlah_soal + '</span></td><td style="white-space:nowrap;">' + u.durasi_menit + ' m</td><td><span class="pill small ' + (isAct ? 'pill-success' : 'pill-warn') + '">' + esc(stLbl) + '</span></td>' +
+          '<td><div class="table-actions"><button class="btn btn-sm btn-outline" onclick="openUjianEditor(\'' + esc(u.id) + '\',\'' + esc(mode) + '\')">' + esc(t('btn_edit_pick')) + '</button>' +
           '<button class="btn btn-sm btn-outline" onclick="duplicateGuruUjian(\'' + esc(u.id) + '\')">' + esc(t('btn_duplicate')) + '</button>' +
-          '<button class="btn btn-sm btn-danger" onclick="deleteGuruUjian(\'' + esc(u.id) + '\')">' + esc(t('btn_delete')) + '</button></td></tr>';
+          '<button class="btn btn-sm btn-danger" onclick="deleteGuruUjian(\'' + esc(u.id) + '\')">' + esc(t('btn_delete')) + '</button></div></td></tr>';
       });
       html += '</tbody></table></div></div>';
       document.getElementById('guruUjianBody').innerHTML = html;
@@ -2938,10 +2965,10 @@
 
     html += '<div class="card"><div class="ms-table-wrap"><table class="ms-table"><thead><tr><th>' + esc(t('th_bab_no')) + '</th><th>' + esc(t('th_type')) + '</th><th>' + esc(t('th_q_text')) + '</th><th>' + esc(t('th_key')) + '</th><th>' + esc(t('th_weight')) + '</th><th>' + esc(t('th_image')) + '</th><th>' + esc(t('th_action')) + '</th></tr></thead><tbody>';
     pageItems.forEach(function (s) {
-      html += '<tr><td>' + esc(t('bab_n', { n: s.bab_no })) + ' #' + s.urutan + '</td><td>' + esc(jenisLabel(s.jenis)) + '</td><td>' + esc(s.teks.slice(0, 90)) + '</td><td>' + esc(s.kunci.slice(0, 35)) + '</td><td>' + s.bobot + '</td>' +
-        '<td>' + (s.gambar_url ? '<span class="pill pill-success">' + esc(t('badge_has_img')) + '</span>' : '<span class="pill pill-muted">' + esc(t('badge_no_img')) + '</span>') + '</td>' +
-        '<td class="flex gap-1"><button class="btn btn-sm btn-outline" onclick=\'openSoalModal(' + JSON.stringify(s).replace(/'/g, '&#39;') + ')\'>' + esc(t('btn_edit_img')) + '</button>' +
-        '<button class="btn btn-sm btn-danger" onclick="deleteGuruSoal(\'' + esc(s.id) + '\')">' + esc(t('btn_delete')) + '</button></td></tr>';
+      html += '<tr><td><span class="pill small">' + esc(t('bab_n', { n: s.bab_no })) + ' #' + s.urutan + '</span></td><td><span class="pill small pill-muted">' + esc(jenisLabel(s.jenis)) + '</span></td><td>' + esc(s.teks.slice(0, 90)) + '</td><td>' + esc(s.kunci.slice(0, 35)) + '</td><td><span class="order-badge">' + s.bobot + '</span></td>' +
+        '<td>' + (s.gambar_url ? '<span class="pill small pill-success">' + esc(t('badge_has_img')) + '</span>' : '<span class="pill small pill-muted">' + esc(t('badge_no_img')) + '</span>') + '</td>' +
+        '<td><div class="table-actions"><button class="btn btn-sm btn-outline" onclick=\'openSoalModal(' + JSON.stringify(s).replace(/'/g, '&#39;') + ')\'>' + esc(t('btn_edit_img')) + '</button>' +
+        '<button class="btn btn-sm btn-danger" onclick="deleteGuruSoal(\'' + esc(s.id) + '\')">' + esc(t('btn_delete')) + '</button></div></td></tr>';
     });
     html += '</tbody></table></div>' +
       '<div class="flex justify-between items-center mt-2 small muted">' +
@@ -2959,7 +2986,7 @@
     s = s || { bab_no: (APP.permissions.bab_ids[0] || 1), jenis: 'pg', urutan: 1, teks: '', gambar_url: '', opsi_a: '', gambar_a: '', opsi_b: '', gambar_b: '', opsi_c: '', gambar_c: '', opsi_d: '', gambar_d: '', kunci: '', bobot: 2, pembahasan: '' };
     var allowedBabs = APP.user.role === 'admin' ? [1, 2, 3, 4, 5] : (APP.permissions.bab_ids || []);
     openModal(
-      '<div class="flex justify-between items-center mb-1"><h3>' + esc(s.id ? t('st_edit_q') : t('st_new_q')) + '</h3>' +
+      '<div class="modal-head"><h3>' + esc(s.id ? t('st_edit_q') : t('st_new_q')) + '</h3>' +
       '<button type="button" class="btn btn-sm btn-outline" onclick="previewSoalModal()">' + esc(t('btn_preview')) + '</button></div>' +
       '<div class="grid grid-4">' +
         '<div class="form-group"><label class="form-label">' + esc(t('th_bab')) + '</label><select id="soBab" class="form-control">' + allowedBabs.map(function (b) { return '<option value="' + b + '" ' + (Number(s.bab_no) === b ? 'selected' : '') + '>' + esc(t('bab_n', { n: b })) + '</option>'; }).join('') + '</select></div>' +
@@ -2968,19 +2995,19 @@
         '<div class="form-group"><label class="form-label">' + esc(t('th_weight')) + '</label><input id="soBobot" type="number" class="form-control" value="' + esc(s.bobot) + '"/></div>' +
       '</div>' +
       '<div class="form-group"><label class="form-label">' + esc(t('th_q_text')) + '</label><textarea id="soTeks" class="form-control">' + esc(s.teks) + '</textarea></div>' +
-      '<div class="form-group"><label class="form-label">' + esc(t('lbl_q_img')) + '</label><div class="flex flex-wrap gap-1"><input id="soImg" class="form-control" style="flex:1;" value="' + esc(s.gambar_url) + '"/>' +
+      '<div class="form-group"><label class="form-label">' + esc(t('lbl_q_img')) + '</label><div class="input-action-row"><input id="soImg" class="form-control" value="' + esc(s.gambar_url) + '"/>' +
         '<label class="btn btn-sm btn-outline">' + esc(t('btn_upload')) + '<input type="file" accept="image/*" style="display:none;" onchange="uploadImageOrPdf(this,\'soal\',function(r){document.getElementById(\'soImg\').value=r.url;})"/></label>' +
         '<button type="button" class="btn btn-sm btn-outline" onclick="openSvgGalleryPicker(\'soImg\')">' + esc(t('btn_pick_svg')) + '</button></div></div>' +
       '<div class="grid grid-2">' +
         ['a', 'b', 'c', 'd'].map(function (o) {
           return '<div class="form-group"><label class="form-label">' + esc(t('lbl_opt_img', { opt: o.toUpperCase() })) + '</label>' +
             '<input id="soOpsi_' + o + '" class="form-control mb-1" value="' + esc(s['opsi_' + o]) + '"/>' +
-            '<div class="flex gap-1"><input id="soGmb_' + o + '" class="form-control small" placeholder="' + esc(t('lbl_opt_img_ph', { opt: o.toUpperCase() })) + '" value="' + esc(s['gambar_' + o]) + '"/><label class="btn btn-sm btn-outline">📷<input type="file" accept="image/*" style="display:none;" onchange="uploadImageOrPdf(this,\'soal\',function(r){document.getElementById(\'soGmb_' + o + '\').value=r.url;})"/></label></div></div>';
+            '<div class="input-action-row"><input id="soGmb_' + o + '" class="form-control small" placeholder="' + esc(t('lbl_opt_img_ph', { opt: o.toUpperCase() })) + '" value="' + esc(s['gambar_' + o]) + '"/><label class="btn btn-sm btn-outline">📷<input type="file" accept="image/*" style="display:none;" onchange="uploadImageOrPdf(this,\'soal\',function(r){document.getElementById(\'soGmb_' + o + '\').value=r.url;})"/></label></div></div>';
         }).join('') +
       '</div>' +
       '<div class="form-group"><label class="form-label">' + esc(t('lbl_answer_key')) + '</label><textarea id="soKunci" class="form-control" rows="2">' + esc(s.kunci) + '</textarea></div>' +
       '<div class="form-group"><label class="form-label">' + esc(t('lbl_explanation')) + '</label><textarea id="soBahasan" class="form-control" rows="2">' + esc(s.pembahasan) + '</textarea></div>' +
-      '<div class="flex justify-between"><button class="btn btn-outline" onclick="closeModal()">' + esc(t('btn_cancel')) + '</button><button class="btn" onclick="saveGuruSoal(\'' + esc(s.id || '') + '\')">' + esc(t('btn_save_q')) + '</button></div>'
+      '<div class="modal-foot"><button class="btn btn-outline" onclick="closeModal()">' + esc(t('btn_cancel')) + '</button><button class="btn" onclick="saveGuruSoal(\'' + esc(s.id || '') + '\')">' + esc(t('btn_save_q')) + '</button></div>'
     );
   }
 
@@ -3270,12 +3297,12 @@
 
   function loadGuruPengumuman() {
     gasCall('getPublicAnnouncements', {}).then(function (rows) {
-      var html = '<div class="flex justify-between items-center mb-2"><h3>' + esc(t('title_pengumuman')) + '</h3><button class="btn btn-sm" onclick="openAnnouncementModal()">' + esc(t('st_add_ann')) + '</button></div>';
+      var html = '<div class="page-toolbar-card"><h3 style="margin:0;">' + esc(t('title_pengumuman')) + '</h3><button class="btn btn-sm" onclick="openAnnouncementModal()">' + esc(t('st_add_ann')) + '</button></div>';
       rows.forEach(function (a) {
         var disp = annDisplay(a);
-        html += '<div class="card mb-1 flex justify-between items-start gap-1">' +
-          '<div><strong>' + (a.penting ? '⭐ ' : '') + esc(disp.judul) + '</strong> <span class="pill small">' + esc(a.kelas_id) + '</span>' +
-          '<div class="small muted">' + esc(a.tgl_publikasi) + '</div><p style="margin:6px 0 0;">' + esc(disp.isi) + '</p></div>' +
+        html += '<div class="staff-ann-item ' + (a.penting ? 'ann-important' : '') + ' flex justify-between items-start gap-2">' +
+          '<div style="flex:1;"><div class="flex items-center flex-wrap gap-1 mb-1"><strong>' + (a.penting ? '⭐ ' : '📢 ') + esc(disp.judul) + '</strong>' + kelasBadgeHtml(a.kelas_id) + '<span class="pill small pill-muted">' + esc(a.tgl_publikasi) + '</span></div>' +
+          '<p class="small" style="margin:4px 0 0;">' + esc(disp.isi) + '</p></div>' +
           '<button class="btn btn-sm btn-danger" onclick="deleteAnnouncement(\'' + esc(a.id) + '\')">' + esc(t('btn_delete')) + '</button>' +
         '</div>';
       });
@@ -3285,15 +3312,15 @@
 
   function openAnnouncementModal() {
     openModal(
-      '<h3>' + esc(t('st_add_ann').replace('+ ', '')) + '</h3>' +
+      '<div class="modal-head"><h3>' + esc(t('st_add_ann').replace('+ ', '')) + '</h3></div>' +
       '<div class="form-group"><label class="form-label">' + esc(t('th_target_class')) + '</label><select id="annKelas" class="form-control">' +
         (APP.user.role === 'admin' ? '<option value="*">' + esc(t('all_classes')) + '</option>' : '') +
         APP.kelasList.map(function (k) { return '<option value="' + esc(k.id) + '">' + esc(kelasLabel(k)) + '</option>'; }).join('') +
       '</select></div>' +
       '<div class="form-group"><label class="form-label">' + esc(t('lbl_ann_title')) + '</label><input id="annJudul" class="form-control"/></div>' +
       '<div class="form-group"><label class="form-label">' + esc(t('lbl_ann_body')) + '</label><textarea id="annIsi" class="form-control"></textarea></div>' +
-      '<label class="flex items-center gap-1 mb-2"><input type="checkbox" id="annPenting"/> ' + esc(t('lbl_ann_imp')) + '</label>' +
-      '<div class="flex justify-between"><button class="btn btn-outline" onclick="closeModal()">' + esc(t('btn_cancel')) + '</button><button class="btn" onclick="saveAnnouncement()">' + esc(t('btn_publish')) + '</button></div>'
+      '<label class="flex items-center gap-1 mb-1"><input type="checkbox" id="annPenting"/> ' + esc(t('lbl_ann_imp')) + '</label>' +
+      '<div class="modal-foot"><button class="btn btn-outline" onclick="closeModal()">' + esc(t('btn_cancel')) + '</button><button class="btn" onclick="saveAnnouncement()">' + esc(t('btn_publish')) + '</button></div>'
     );
   }
 
@@ -3367,10 +3394,10 @@
     '</div></div>' +
     '<div class="card"><div class="ms-table-wrap"><table class="ms-table"><thead><tr><th>' + esc(t('login_username')) + '</th><th>' + esc(t('th_name')) + '</th><th>' + esc(t('profile_role')) + '</th><th>' + esc(t('th_class')) + '</th><th>' + esc(t('th_status')) + '</th><th>' + esc(t('th_action')) + '</th></tr></thead><tbody>';
     filtered.forEach(function (u) {
-      html += '<tr><td><code>' + esc(u.username) + '</code></td><td><strong>' + esc(u.nama) + '</strong></td><td><span class="pill">' + esc(t('role_' + u.role)) + '</span></td><td>' + esc(u.kelas_id || '-') + '</td>' +
-        '<td>' + (u.aktif ? '<span class="pill pill-success">' + esc(t('ad_active')) + '</span>' : '<span class="pill pill-danger">' + esc(t('ad_inactive')) + '</span>') + '</td>' +
-        '<td class="flex gap-1"><button class="btn btn-sm btn-outline" onclick=\'openUserModal(' + JSON.stringify(u).replace(/'/g, '&#39;') + ')\'>' + esc(t('btn_edit')) + '</button>' +
-        '<button class="btn btn-sm btn-accent" onclick="openResetPwdModal(\'' + esc(u.id) + '\',\'' + esc(u.username) + '\')">' + esc(t('ad_reset_pwd')) + '</button></td></tr>';
+      html += '<tr><td><code>' + esc(u.username) + '</code></td><td><strong>' + esc(u.nama) + '</strong></td><td>' + roleBadgeHtml(u.role) + '</td><td>' + kelasBadgeHtml(u.kelas_id) + '</td>' +
+        '<td>' + (u.aktif ? '<span class="pill small pill-success">' + esc(t('ad_active')) + '</span>' : '<span class="pill small pill-danger">' + esc(t('ad_inactive')) + '</span>') + '</td>' +
+        '<td><div class="table-actions"><button class="btn btn-sm btn-outline" onclick=\'openUserModal(' + JSON.stringify(u).replace(/'/g, '&#39;') + ')\'>' + esc(t('btn_edit')) + '</button>' +
+        '<button class="btn btn-sm btn-accent" onclick="openResetPwdModal(\'' + esc(u.id) + '\',\'' + esc(u.username) + '\')">' + esc(t('ad_reset_pwd')) + '</button></div></td></tr>';
     });
     html += '</tbody></table></div></div>';
     document.getElementById('staffMain').innerHTML = html;
@@ -3379,9 +3406,11 @@
   function openUserModal(u) {
     u = u || { username: '', nama: '', role: 'siswa', aktif: true, kelas_id: (APP.kelasList[0] ? APP.kelasList[0].id : '') };
     openModal(
-      '<h3>' + esc(u.id ? t('ad_edit_user') : t('ad_new_user')) + '</h3>' +
-      '<div class="form-group"><label class="form-label">' + esc(t('login_username')) + '</label><input id="usName" class="form-control" value="' + esc(u.username) + '"/></div>' +
-      '<div class="form-group"><label class="form-label">' + esc(t('ad_full_name')) + '</label><input id="usNama" class="form-control" value="' + esc(u.nama) + '"/></div>' +
+      '<div class="modal-head"><h3>' + esc(u.id ? t('ad_edit_user') : t('ad_new_user')) + '</h3></div>' +
+      '<div class="grid grid-2">' +
+        '<div class="form-group"><label class="form-label">' + esc(t('login_username')) + '</label><input id="usName" class="form-control" value="' + esc(u.username) + '"/></div>' +
+        '<div class="form-group"><label class="form-label">' + esc(t('ad_full_name')) + '</label><input id="usNama" class="form-control" value="' + esc(u.nama) + '"/></div>' +
+      '</div>' +
       '<div class="grid grid-2">' +
         '<div class="form-group"><label class="form-label">' + esc(t('profile_role')) + '</label><select id="usRole" class="form-control"><option value="siswa" ' + (u.role === 'siswa' ? 'selected' : '') + '>' + esc(t('role_siswa')) + '</option><option value="guru" ' + (u.role === 'guru' ? 'selected' : '') + '>' + esc(t('role_guru')) + '</option><option value="admin" ' + (u.role === 'admin' ? 'selected' : '') + '>' + esc(t('role_admin')) + '</option></select></div>' +
         '<div class="form-group"><label class="form-label">' + esc(t('ad_class_for_student')) + '</label><select id="usKelas" class="form-control"><option value="">-</option>' +
@@ -3389,8 +3418,8 @@
         '</select></div>' +
       '</div>' +
       '<div class="form-group"><label class="form-label">' + esc(u.id ? t('ad_pwd_edit_lbl') : t('ad_pwd_new_lbl')) + '</label><input id="usPwd" type="password" class="form-control"/></div>' +
-      '<label class="flex items-center gap-1 mb-2"><input type="checkbox" id="usAktif" ' + (u.aktif ? 'checked' : '') + '/> ' + esc(t('ad_user_active_chk')) + '</label>' +
-      '<div class="flex justify-between"><button class="btn btn-outline" onclick="closeModal()">' + esc(t('btn_cancel')) + '</button><button class="btn" onclick="saveAdminUser(\'' + esc(u.id || '') + '\')">' + esc(t('btn_save')) + '</button></div>'
+      '<label class="flex items-center gap-1 mb-1"><input type="checkbox" id="usAktif" ' + (u.aktif ? 'checked' : '') + '/> ' + esc(t('ad_user_active_chk')) + '</label>' +
+      '<div class="modal-foot"><button class="btn btn-outline" onclick="closeModal()">' + esc(t('btn_cancel')) + '</button><button class="btn" onclick="saveAdminUser(\'' + esc(u.id || '') + '\')">' + esc(t('btn_save')) + '</button></div>'
     );
   }
 
@@ -3544,10 +3573,10 @@
   function openKelasModal(k) {
     k = k || { nama_kelas: '', deskripsi: '' };
     openModal(
-      '<h3>' + esc(k.id ? t('ad_edit_class') : t('ad_add_class').replace('+ ', '')) + '</h3>' +
+      '<div class="modal-head"><h3>' + esc(k.id ? t('ad_edit_class') : t('ad_add_class').replace('+ ', '')) + '</h3></div>' +
       '<div class="form-group"><label class="form-label">' + esc(t('ad_class_name')) + '</label><input id="klNama" class="form-control" value="' + esc(k.nama_kelas) + '"/></div>' +
       '<div class="form-group"><label class="form-label">' + esc(t('ad_class_desc')) + '</label><input id="klDesc" class="form-control" value="' + esc(k.deskripsi) + '"/></div>' +
-      '<div class="flex justify-between"><button class="btn btn-outline" onclick="closeModal()">' + esc(t('btn_cancel')) + '</button><button class="btn" onclick="saveAdminKelas(\'' + esc(k.id || '') + '\')">' + esc(t('btn_save')) + '</button></div>'
+      '<div class="modal-foot"><button class="btn btn-outline" onclick="closeModal()">' + esc(t('btn_cancel')) + '</button><button class="btn" onclick="saveAdminKelas(\'' + esc(k.id || '') + '\')">' + esc(t('btn_save')) + '</button></div>'
     );
   }
 
