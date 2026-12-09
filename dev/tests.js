@@ -475,6 +475,11 @@ function run() {
     assert.ok(rendered.includes('data-sview="forum"'), 'Tab Forum Diskusi wajib ada di navigasi siswa');
     assert.ok(rendered.includes('loadSiswaForum'), 'Fungsi loadSiswaForum wajib ada');
     assert.ok(rendered.includes('loadStaffForum'), 'Fungsi loadStaffForum untuk Guru/Admin wajib ada');
+    assert.ok(rendered.includes('startForumLiveSync'), 'Auto-sync live chat forum wajib ada');
+    assert.ok(rendered.includes('sendLiveForumChat'), 'Live chat composer forum wajib ada');
+    assert.ok(rendered.includes('staff-hero'), 'Hero banner modern Guru/Admin wajib ada');
+    assert.ok(rendered.includes('stat-card'), 'Kartu KPI modern Guru/Admin wajib ada');
+    assert.ok(rendered.includes('parent-report-banner'), 'Banner laporan orang tua modern wajib ada');
     assert.ok(rendered.includes('nav_st_forum'), 'Menu Forum Diskusi di sidebar Guru/Admin wajib ada');
     assert.ok(rendered.includes('onDevPhotoUploaded'), 'Handler upload foto pengembang wajib ada');
     assert.ok(rendered.includes('handleDriveImgError'), 'Fallback pemuat gambar Drive wajib ada');
