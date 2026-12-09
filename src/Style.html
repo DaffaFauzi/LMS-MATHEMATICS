@@ -285,40 +285,46 @@
   .lb-me-row { background: var(--lb-me-bg) !important; font-weight: 800; }
 
   /* Switcher Bahasa, Skala Teks, & Tema */
-  .pref-bar { display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+  .pref-bar { display: inline-flex; align-items: center; gap: 10px; flex-wrap: wrap; }
   .pref-pill-group {
     display: inline-flex;
     border: 1px solid var(--border);
     background: var(--surface-soft);
-    border-radius: 10px;
+    border-radius: 12px;
+    padding: 2px;
+    gap: 2px;
     overflow: hidden;
   }
   .pref-btn {
     border: none;
     background: transparent;
     color: var(--text);
-    padding: 5px 9px;
+    padding: 5px 11px;
+    border-radius: 9px;
     font-family: var(--font-main);
-    font-size: 0.8rem;
+    font-size: 0.82rem;
     font-weight: 800;
     cursor: pointer;
+    transition: background 0.15s ease, color 0.15s ease;
   }
+  .pref-btn:hover { background: var(--surface-hover); }
   .pref-btn.active { background: var(--primary); color: var(--primary-btn-text); }
   .theme-toggle-btn {
     display: inline-flex;
     align-items: center;
-    gap: 4px;
+    gap: 6px;
     border: 1px solid var(--border);
     background: var(--surface-soft);
     color: var(--text);
-    padding: 5px 10px;
-    border-radius: 10px;
+    padding: 7px 13px;
+    border-radius: 12px;
     font-family: var(--font-main);
-    font-size: 0.8rem;
+    font-size: 0.82rem;
     font-weight: 800;
     cursor: pointer;
+    transition: background 0.15s ease, border-color 0.15s ease;
   }
-  .theme-toggle-btn:hover { background: var(--surface-hover); }
+  .theme-toggle-btn:hover { background: var(--surface-hover); border-color: var(--primary); }
 
   /* Tombol */
   .btn {
@@ -448,12 +454,50 @@
   /* Login */
   .login-wrap {
     min-height: 100vh; display: flex; align-items: center; justify-content: center;
-    padding: 20px; background: var(--login-bg);
+    padding: 24px 16px; background: var(--login-bg);
   }
   .login-card {
-    width: 100%; max-width: 460px; background: var(--surface); color: var(--text);
-    border-radius: 22px; padding: 28px; box-shadow: 0 18px 40px rgba(0, 0, 0, 0.16);
+    width: 100%; max-width: 470px; background: var(--surface); color: var(--text);
+    border-radius: 24px; padding: 28px 32px 30px; box-shadow: 0 20px 44px rgba(15, 23, 42, 0.14);
     border: 1px solid var(--border);
+  }
+  .login-topbar {
+    display: flex; justify-content: flex-end; align-items: center;
+    padding-bottom: 16px; margin-bottom: 20px;
+    border-bottom: 1px solid var(--border);
+  }
+  .login-brand {
+    display: flex; align-items: center; gap: 14px;
+    margin-bottom: 16px;
+  }
+  .login-logo {
+    flex-shrink: 0;
+    filter: drop-shadow(0 6px 12px rgba(37, 99, 235, 0.2));
+  }
+  .login-title {
+    margin: 0; font-size: 1.75rem; line-height: 1.15;
+    color: var(--primary-ink); letter-spacing: -0.02em;
+  }
+  .login-subtitle {
+    font-size: 0.9rem; font-weight: 600; margin-top: 3px;
+  }
+  .login-desc {
+    margin: 0 0 22px; font-size: 0.94rem; line-height: 1.55;
+  }
+  .login-form .form-group { margin-bottom: 18px; }
+  .login-form .form-label { margin-bottom: 7px; font-size: 0.93rem; }
+  .login-form .form-control {
+    padding: 12px 14px; border-radius: 12px; font-size: 0.96rem;
+    transition: border-color 0.15s ease, box-shadow 0.15s ease;
+  }
+  .login-submit-btn {
+    width: 100%; margin-top: 8px; min-height: 50px;
+    font-size: 1rem; letter-spacing: 0.01em;
+    box-shadow: 0 8px 18px rgba(2, 132, 199, 0.25);
+  }
+  .login-help {
+    margin-top: 22px; padding: 14px 16px; line-height: 1.55;
+    border-radius: 14px;
   }
 
   /* Layout Staff (Sidebar Independen — Scroll Terpisah dari Konten Utama) */
@@ -512,7 +556,8 @@
     background: rgba(15, 23, 42, 0.25); border-color: rgba(255, 255, 255, 0.35); color: #fff;
   }
   .siswa-header .pref-btn { color: #fff; }
-  .siswa-header .pref-btn.active { background: #fff; color: #0f172a; }
+  .siswa-header .pref-btn:hover { background: rgba(255, 255, 255, 0.16); }
+  .siswa-header .pref-btn.active, .siswa-header .pref-btn.active:hover { background: #fff; color: #0f172a; }
   .siswa-header .btn-outline { background: rgba(255, 255, 255, 0.16); color: #fff; border-color: rgba(255, 255, 255, 0.38); }
   .siswa-header .btn-outline:hover { background: rgba(255, 255, 255, 0.28); }
 
@@ -715,5 +760,6 @@
     .siswa-top-nav { display: none; }
     .bottom-nav { display: flex; }
     .dev-photo-box { width: 96px; height: 96px; }
+    .login-card { padding: 22px 20px 24px; border-radius: 20px; }
   }
 </style>
