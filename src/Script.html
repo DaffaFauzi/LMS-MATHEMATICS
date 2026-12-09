@@ -23,7 +23,9 @@
     logFilter: { role: '', q: '' },
     forumFilterBab: '',
     _forumThreads: [],
-    _devProfile: null
+    _devProfile: null,
+    _pendingDevFoto: null,
+    _imgCache: {}
   };
 
   // === Kamus & Lokalisasi Menyeluruh ===
@@ -223,6 +225,119 @@
     }
   ];
 
+  function extractDriveFileId(url) {
+    var s = String(url || '').trim();
+    if (!s || s.indexOf('data:') === 0 || s.indexOf('svg://') === 0) return null;
+    var m = s.match(/drive\.google\.com\/(?:uc|thumbnail|open)\?[^#]*[?&]id=([A-Za-z0-9_-]{4,120})/i);
+    if (m) return m[1];
+    m = s.match(/drive\.google\.com\/file\/d\/([A-Za-z0-9_-]{4,120})/i);
+    if (m) return m[1];
+    m = s.match(/lh3\.googleusercontent\.com\/d\/([A-Za-z0-9_-]{4,120})/i);
+    if (m) return m[1];
+    return null;
+  }
+
+  function normalizeImageUrl(url) {
+    var s = String(url || '').trim();
+    if (!s || s.indexOf('data:') === 0 || s.indexOf('svg://') === 0) return s;
+    var fid = extractDriveFileId(s);
+    if (fid) {
+      if (APP._imgCache && APP._imgCache[fid]) return APP._imgCache[fid];
+      return 'https://drive.google.com/thumbnail?id=' + fid + '&sz=w1200';
+    }
+    return s;
+  }
+
+  function handleDriveImgError(imgEl, fallbackAvatar) {
+    if (!imgEl) return;
+    var orig = imgEl.getAttribute('data-orig-src') || imgEl.getAttribute('src') || '';
+    var fid = extractDriveFileId(orig);
+    var stage = Number(imgEl.getAttribute('data-err-stage') || 0);
+
+    if (fid && stage === 0) {
+      imgEl.setAttribute('data-err-stage', '1');
+      imgEl.src = 'https://lh3.googleusercontent.com/d/' + fid + '=w1200';
+      return;
+    }
+    if (fid && stage === 1) {
+      imgEl.setAttribute('data-err-stage', '2');
+      if (APP._imgCache && APP._imgCache[fid]) {
+        imgEl.src = APP._imgCache[fid];
+        return;
+      }
+      gasCall('media.getImageData', { fileId: fid }, { silent: true, suppressErrorToast: true })
+        .then(function (res) {
+          if (res && res.dataUrl) {
+            APP._imgCache[fid] = res.dataUrl;
+            imgEl.src = res.dataUrl;
+          } else if (fallbackAvatar) {
+            imgEl.style.display = 'none';
+            if (imgEl.nextElementSibling) imgEl.nextElementSibling.style.display = 'block';
+          }
+        })
+        .catch(function () {
+          if (fallbackAvatar) {
+            imgEl.style.display = 'none';
+            if (imgEl.nextElementSibling) imgEl.nextElementSibling.style.display = 'block';
+          }
+        });
+      return;
+    }
+    if (fallbackAvatar) {
+      imgEl.style.display = 'none';
+      if (imgEl.nextElementSibling) imgEl.nextElementSibling.style.display = 'block';
+    }
+  }
+
+  function compressImageDataUrl(rawDataUrl, maxDim, maxChars, done) {
+    if (!rawDataUrl || rawDataUrl.indexOf('data:image/') !== 0) {
+      done(null);
+      return;
+    }
+    try {
+      var img = new Image();
+      img.onload = function () {
+        try {
+          var w = img.naturalWidth || img.width || maxDim;
+          var h = img.naturalHeight || img.height || maxDim;
+          var scale = Math.min(1, maxDim / Math.max(w, h));
+          var cw = Math.max(1, Math.round(w * scale));
+          var ch = Math.max(1, Math.round(h * scale));
+          var canvas = document.createElement('canvas');
+          canvas.width = cw;
+          canvas.height = ch;
+          var ctx = canvas.getContext('2d');
+          ctx.fillStyle = '#ffffff';
+          ctx.fillRect(0, 0, cw, ch);
+          ctx.drawImage(img, 0, 0, cw, ch);
+          var q = 0.86;
+          var out = canvas.toDataURL('image/jpeg', q);
+          while (out.length > maxChars && q > 0.35) {
+            q -= 0.12;
+            out = canvas.toDataURL('image/jpeg', q);
+          }
+          if (out.length > maxChars) {
+            var shrink = Math.sqrt(maxChars / out.length) * 0.9;
+            canvas.width = Math.max(96, Math.round(cw * shrink));
+            canvas.height = Math.max(96, Math.round(ch * shrink));
+            ctx = canvas.getContext('2d');
+            ctx.fillStyle = '#ffffff';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+            ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+            out = canvas.toDataURL('image/jpeg', 0.72);
+          }
+          done(out.length <= maxChars ? out : null);
+        } catch (e) {
+          done(null);
+        }
+      };
+      img.onerror = function () { done(null); };
+      img.src = rawDataUrl;
+    } catch (e) {
+      done(null);
+    }
+  }
+
   function renderIllustrationHtml(url, altText, maxHeight) {
     if (!url) return '';
     var s = String(url).trim();
@@ -231,7 +346,8 @@
       if (!found) return '';
       return '<div class="built-in-svg-card" title="' + esc(t('img_zoom_hint')) + '" onclick="openImageLightbox(\'' + esc(s) + '\')">' + found.svg + '</div>';
     }
-    return '<img class="zoomable-img" src="' + esc(s) + '" alt="' + esc(altText || '') + '" title="' + esc(t('img_zoom_hint')) + '" onclick="openImageLightbox(\'' + esc(s) + '\')" style="max-width:100%;max-height:' + (maxHeight || 320) + 'px;border-radius:12px;border:1px solid var(--border);"/>';
+    var resolved = normalizeImageUrl(s);
+    return '<img class="zoomable-img" src="' + esc(resolved) + '" data-orig-src="' + esc(s) + '" alt="' + esc(altText || '') + '" title="' + esc(t('img_zoom_hint')) + '" onerror="handleDriveImgError(this,false)" onclick="openImageLightbox(this.src)" style="max-width:100%;max-height:' + (maxHeight || 320) + 'px;border-radius:12px;border:1px solid var(--border);"/>';
   }
 
   function openImageLightbox(url) {
@@ -240,7 +356,7 @@
           var f = SVG_GALLERY.find(function (g) { return g.code === url; });
           return f ? '<div style="transform:scale(1.25);padding:20px;display:inline-block;">' + f.svg + '</div>' : '';
         })()
-      : '<img src="' + esc(url) + '" style="max-width:100%;max-height:72vh;border-radius:12px;"/>';
+      : '<img src="' + esc(normalizeImageUrl(url)) + '" data-orig-src="' + esc(url) + '" onerror="handleDriveImgError(this,false)" style="max-width:100%;max-height:72vh;border-radius:12px;"/>';
     openModal('<div class="text-center">' + inner + '<div class="mt-2"><button class="btn btn-outline" onclick="closeModal()">' + esc(t('btn_close')) + '</button></div></div>');
   }
 
@@ -497,26 +613,61 @@
     }
   }
 
+  function inferClientMimeType(file) {
+    var m = String((file && file.type) || '').trim().toLowerCase();
+    if (m === 'image/jpg' || m === 'image/pjpeg' || m === 'image/jfif') return 'image/jpeg';
+    if (m && m !== 'application/octet-stream') return m;
+    var name = String((file && file.name) || '').toLowerCase();
+    if (/\.png$/.test(name)) return 'image/png';
+    if (/\.(jpe?g|jfif)$/.test(name)) return 'image/jpeg';
+    if (/\.gif$/.test(name)) return 'image/gif';
+    if (/\.webp$/.test(name)) return 'image/webp';
+    if (/\.pdf$/.test(name)) return 'application/pdf';
+    return m || 'application/octet-stream';
+  }
+
   function uploadImageOrPdf(fileInput, folder, onDone) {
     var file = fileInput && fileInput.files && fileInput.files[0];
     if (!file) return;
     if (file.size > 5 * 1024 * 1024) {
       showToast(t('toast_file_too_big'), 'error');
+      fileInput.value = '';
       return;
     }
+    var mime = inferClientMimeType(file);
+    var isImg = mime.indexOf('image/') === 0;
     var reader = new FileReader();
+    reader.onerror = function () {
+      fileInput.value = '';
+      showToast(t('err_gas_unavailable'), 'error');
+    };
     reader.onload = function () {
       var dataUrl = String(reader.result || '');
       var base64 = dataUrl.split(',')[1] || '';
-      gasCall('guru.uploadFile', {
-        folder: folder,
-        fileName: file.name,
-        mimeType: file.type || 'application/octet-stream',
-        base64Data: base64
-      }, { loadingText: t('loading_upload') }).then(function (res) {
-        showToast(t('toast_file_uploaded'), 'success');
-        onDone(res);
-      });
+      var finishUpload = function (compressedDataUrl) {
+        gasCall('guru.uploadFile', {
+          folder: folder,
+          fileName: file.name,
+          mimeType: mime,
+          base64Data: base64
+        }, { loadingText: t('loading_upload') }).then(function (res) {
+          fileInput.value = '';
+          if (isImg && res && res.id) {
+            APP._imgCache[res.id] = compressedDataUrl || dataUrl;
+          }
+          res.dataUrl = compressedDataUrl || null;
+          res.previewDataUrl = compressedDataUrl || (isImg ? dataUrl : null);
+          showToast(t('toast_file_uploaded'), 'success');
+          onDone(res);
+        }).catch(function () {
+          fileInput.value = '';
+        });
+      };
+      if (isImg && folder === 'profil') {
+        compressImageDataUrl(dataUrl, 360, 38000, finishUpload);
+      } else {
+        finishUpload(null);
+      }
     };
     reader.readAsDataURL(file);
   }
@@ -929,7 +1080,10 @@
     if (!filtered.length) {
       html += '<div class="card-soft muted">' + esc(t('forum_empty')) + '</div>';
     } else {
-      var isFullForumView = APP.user && APP.user.role === 'siswa' && APP.activeSiswaView === 'forum';
+      var isFullForumView = APP.user && (
+        (APP.user.role === 'siswa' && APP.activeSiswaView === 'forum') ||
+        (APP.user.role !== 'siswa' && APP.activeStaffView === 'forum')
+      );
       var listToRender = isFullForumView ? filtered : filtered.slice(0, 8);
       listToRender.forEach(function (th) {
         var canDel = APP.user && (String(th.penulis_id) === String(APP.user.id) || APP.user.role !== 'siswa');
@@ -1705,6 +1859,7 @@
       { id: 'dashboard', icon: 'ic-home', label: t('nav_st_dashboard'), show: true },
       { id: 'rekap', icon: 'ic-chart', label: t('nav_st_rekap'), show: true },
       { id: 'admin_anggota', icon: 'ic-users', label: t('nav_st_anggota_all'), show: true },
+      { id: 'forum', icon: 'ic-chat', label: t('nav_st_forum'), show: true },
       { id: 'pengumuman', icon: 'ic-megaphone', label: t('nav_st_pengumuman'), show: true }
     ] : [
       { id: 'dashboard', icon: 'ic-home', label: t('nav_st_dashboard'), show: true },
@@ -1714,6 +1869,7 @@
       { id: 'koreksi', icon: 'ic-edit', label: t('nav_st_koreksi'), show: hasStaffPerm('koreksi_manual') },
       { id: 'rekap', icon: 'ic-chart', label: t('nav_st_rekap'), show: hasStaffPerm('rekap_nilai') },
       { id: 'siswa_kelas', icon: 'ic-grad', label: t('nav_st_siswa'), show: hasStaffPerm('kelola_siswa') },
+      { id: 'forum', icon: 'ic-chat', label: t('nav_st_forum'), show: true },
       { id: 'pengumuman', icon: 'ic-megaphone', label: t('nav_st_pengumuman'), show: hasStaffPerm('pengumuman') }
     ];
 
@@ -1758,6 +1914,7 @@
     else if (view === 'koreksi') loadGuruKoreksi(param);
     else if (view === 'rekap') loadGuruRekap(param);
     else if (view === 'siswa_kelas') loadGuruSiswaKelas(param);
+    else if (view === 'forum') loadStaffForum();
     else if (view === 'pengumuman') loadGuruPengumuman();
     else if (view === 'profil') main.innerHTML = renderProfileHtml();
     else if (view === 'admin_anggota') loadAdminAnggota();
@@ -1765,6 +1922,15 @@
     else if (view === 'admin_hak') loadAdminHakGuru();
     else if (view === 'admin_kelas') loadAdminAnggota();
     else if (view === 'admin_sistem') loadAdminSistem();
+  }
+
+  function loadStaffForum() {
+    document.getElementById('staffMain').innerHTML = renderSkeletonHtml(3);
+    gasCall('forum.list', {}, { silent: true }).then(function (threads) {
+      APP._forumThreads = threads || [];
+      document.getElementById('staffMain').innerHTML =
+        '<div id="forumCardContainer">' + renderForumCardInner() + '</div>';
+    });
   }
 
   function loadStaffDashboard() {
@@ -1788,6 +1954,7 @@
       var html = '<div class="card mb-2"><div class="flex justify-between items-center flex-wrap gap-1">' +
         '<div><h3>' + esc(t('st_welcome', { name: APP.user.nama })) + '</h3><div class="muted small">' + esc(scopeText) + '</div></div>' +
         '<div class="flex flex-wrap items-center gap-1">' +
+          '<button class="btn btn-sm btn-outline" onclick="openStaffView(\'forum\')">' + esc(t('forum_open_full')) + '</button>' +
           (APP.user.role === 'guru' && hasStaffPerm('koreksi_manual') ? '<button class="btn btn-sm" onclick="openStaffView(\'koreksi\')">' + esc(t('st_btn_koreksi', { n: s.ujianMenungguKoreksi })) + '</button>' : '') +
           (hasStaffPerm('rekap_nilai') ? '<button class="btn btn-sm btn-outline" onclick="openStaffView(\'rekap\')">' + esc(t('st_btn_rekap')) + '</button>' : '') +
           (APP.user.role === 'admin' ? '<button class="btn btn-sm" onclick="openStaffView(\'admin_anggota\')">' + esc(t('nav_st_anggota_all')) + '</button>' : '') +
@@ -1822,7 +1989,8 @@
     if (!src || src === 'svg://dev_avatar') {
       return '<svg width="100%" height="100%" style="display:block;"><use href="#dev-avatar"></use></svg>';
     }
-    return '<img class="dev-photo-img" src="' + esc(src) + '" alt="' + esc(nama || t('dev_profile_title')) + '" onerror="this.style.display=\'none\';if(this.nextElementSibling)this.nextElementSibling.style.display=\'block\';"/>' +
+    var resolved = normalizeImageUrl(src);
+    return '<img class="dev-photo-img" src="' + esc(resolved) + '" data-orig-src="' + esc(src) + '" alt="' + esc(nama || t('dev_profile_title')) + '" onerror="handleDriveImgError(this,true)"/>' +
       '<svg width="100%" height="100%" style="display:none;"><use href="#dev-avatar"></use></svg>';
   }
 
@@ -1863,15 +2031,19 @@
 
   function openEditDevProfileModal() {
     var dev = APP._devProfile || {};
+    var curFoto = String(dev.foto_url || 'svg://dev_avatar');
+    var isDataUri = curFoto.indexOf('data:image/') === 0;
+    APP._pendingDevFoto = isDataUri ? curFoto : null;
     openModal(
       '<h3 style="display:flex;align-items:center;gap:8px;"><svg width="20" height="20"><use href="#ic-user"></use></svg> ' + esc(t('dev_edit_btn')) + '</h3>' +
-      '<div class="flex items-center gap-2 mb-2">' +
-        '<div class="dev-photo-box" id="devEditPhotoPreview" style="width:84px;height:84px;">' + renderDevPhotoHtml(dev.foto_url, dev.nama) + '</div>' +
-        '<div style="flex:1;min-width:200px;">' +
+      '<div class="flex items-center gap-2 mb-2 flex-wrap">' +
+        '<div class="dev-photo-box" id="devEditPhotoPreview" style="width:88px;height:88px;">' + renderDevPhotoHtml(curFoto, dev.nama) + '</div>' +
+        '<div style="flex:1;min-width:210px;">' +
           '<label class="form-label">' + esc(t('dev_photo_lbl')) + '</label>' +
-          '<input id="devFotoUrl" class="form-control mb-1" value="' + esc(dev.foto_url || 'svg://dev_avatar') + '" oninput="previewDevPhotoInput()"/>' +
+          '<input id="devFotoUrl" class="form-control mb-1" placeholder="https://... atau unggah foto" value="' + esc(isDataUri ? '' : curFoto) + '" oninput="onDevFotoUrlManualInput()"/>' +
+          '<div id="devPhotoStatus" class="small mb-1" style="color:var(--success-ink);font-weight:700;">' + (isDataUri ? '✓ ' + esc(t('dev_photo_ready', { name: 'Foto Profil' })) : '') + '</div>' +
           '<div class="flex flex-wrap gap-1">' +
-            '<label class="btn btn-sm btn-outline">' + esc(t('dev_photo_upload')) + '<input type="file" accept="image/*" style="display:none;" onchange="uploadImageOrPdf(this,\'profil\',function(r){document.getElementById(\'devFotoUrl\').value=r.url;previewDevPhotoInput();})"/></label>' +
+            '<label class="btn btn-sm btn-outline">' + esc(t('dev_photo_upload')) + '<input type="file" accept="image/*" style="display:none;" onchange="uploadImageOrPdf(this,\'profil\',onDevPhotoUploaded)"/></label>' +
             '<button type="button" class="btn btn-sm btn-outline" onclick="resetDevPhotoDefault()">' + esc(t('dev_photo_reset')) + '</button>' +
           '</div>' +
         '</div>' +
@@ -1890,32 +2062,53 @@
     );
   }
 
+  function onDevPhotoUploaded(r) {
+    APP._pendingDevFoto = (r && (r.dataUrl || r.url)) || null;
+    var inp = document.getElementById('devFotoUrl');
+    if (inp && r && r.url) inp.value = r.url;
+    var st = document.getElementById('devPhotoStatus');
+    if (st) st.textContent = '✓ ' + t('dev_photo_ready', { name: (r && r.name) || 'Foto' });
+    previewDevPhotoInput();
+  }
+
+  function onDevFotoUrlManualInput() {
+    APP._pendingDevFoto = null;
+    var st = document.getElementById('devPhotoStatus');
+    if (st) st.textContent = '';
+    previewDevPhotoInput();
+  }
+
   function previewDevPhotoInput() {
-    var url = document.getElementById('devFotoUrl').value;
+    var inp = document.getElementById('devFotoUrl');
+    var url = APP._pendingDevFoto || (inp ? inp.value : '');
     var nama = document.getElementById('devNama') ? document.getElementById('devNama').value : '';
     var box = document.getElementById('devEditPhotoPreview');
     if (box) box.innerHTML = renderDevPhotoHtml(url, nama);
   }
 
   function resetDevPhotoDefault() {
+    APP._pendingDevFoto = null;
     var inp = document.getElementById('devFotoUrl');
-    if (inp) {
-      inp.value = 'svg://dev_avatar';
-      previewDevPhotoInput();
-    }
+    if (inp) inp.value = 'svg://dev_avatar';
+    var st = document.getElementById('devPhotoStatus');
+    if (st) st.textContent = '';
+    previewDevPhotoInput();
   }
 
   function saveDeveloperProfile() {
+    var inpFoto = document.getElementById('devFotoUrl');
+    var fotoFinal = APP._pendingDevFoto || (inpFoto ? inpFoto.value : '') || 'svg://dev_avatar';
     var payload = {
       nama: document.getElementById('devNama').value,
       peran: document.getElementById('devPeran').value,
       instansi: document.getElementById('devInstansi').value,
       email: document.getElementById('devEmail').value,
-      foto_url: document.getElementById('devFotoUrl').value,
+      foto_url: fotoFinal,
       biografi: document.getElementById('devBio').value
     };
     confirmAddOrEdit(true, function () {
       gasCall('guru.saveDevProfile', payload).then(function (updated) {
+        APP._pendingDevFoto = null;
         APP._devProfile = updated;
         closeModal();
         showToast(t('dev_toast_saved'), 'success');

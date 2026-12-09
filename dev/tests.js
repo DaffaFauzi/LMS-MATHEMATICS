@@ -442,17 +442,42 @@ function run() {
       peran: 'Pengembang LMS MathSmart',
       instansi: 'Universitas Pendidikan',
       email: 'ahmad@contoh.id',
-      foto_url: 'https://drive.google.com/uc?export=view&id=TESTFOTO123',
+      foto_url: 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAA==',
       biografi: 'Lulusan Pendidikan Matematika yang fokus pada media ajar SD.'
     }, guru1.token);
     assert.strictEqual(savedDev.nama, 'Ahmad Developer, S.Pd.');
-    assert.strictEqual(savedDev.foto_url, 'https://drive.google.com/uc?export=view&id=TESTFOTO123');
+    assert.ok(savedDev.foto_url.startsWith('data:image/jpeg;base64,'));
+
+    // Upload foto profil (bahkan dengan mimeType kosong -> infer dari ekstensi .jpg) + proxy media.getImageData
+    const upProf = env.call('apiCall', 'guru.uploadFile', {
+      folder: 'profil',
+      fileName: 'foto_pengembang.jpg',
+      mimeType: 'application/octet-stream',
+      base64Data: Buffer.from('fakejpegbytes').toString('base64')
+    }, guru1.token);
+    assert.ok(upProf.id && upProf.url.includes('drive.google.com/thumbnail?id='));
+    assert.ok(upProf.lh3Url.includes('lh3.googleusercontent.com/d/'));
+    const imgProxy = env.call('apiCall', 'media.getImageData', { fileId: upProf.id }, siswa1.token);
+    assert.ok(imgProxy.dataUrl.startsWith('data:image/jpeg;base64,'));
+
+    // Sinkronisasi forum: topik yang dibuat Guru langsung muncul di forum Siswa
+    const guruTopic = env.call('apiCall', 'forum.create', {
+      bab_no: 3,
+      judul: 'Diskusi Pengukuran Panjang dari Guru',
+      isi: 'Anak-anak, sebutkan benda yang diukur dengan sentimeter!'
+    }, guru1.token);
+    const siswaSeeGuruTopic = env.call('apiCall', 'forum.list', { babNo: 3 }, siswa1.token);
+    assert.ok(siswaSeeGuruTopic.some(t => t.id === guruTopic.id), 'Topik dari Guru wajib sinkron tampil di Forum Siswa');
 
     const rendered = env.call('doGet', {}).getContent();
     assert.ok(rendered.includes('ic-chat'));
     assert.ok(rendered.includes('dev-avatar'));
     assert.ok(rendered.includes('data-sview="forum"'), 'Tab Forum Diskusi wajib ada di navigasi siswa');
     assert.ok(rendered.includes('loadSiswaForum'), 'Fungsi loadSiswaForum wajib ada');
+    assert.ok(rendered.includes('loadStaffForum'), 'Fungsi loadStaffForum untuk Guru/Admin wajib ada');
+    assert.ok(rendered.includes('nav_st_forum'), 'Menu Forum Diskusi di sidebar Guru/Admin wajib ada');
+    assert.ok(rendered.includes('onDevPhotoUploaded'), 'Handler upload foto pengembang wajib ada');
+    assert.ok(rendered.includes('handleDriveImgError'), 'Fallback pemuat gambar Drive wajib ada');
     assert.ok(rendered.includes('renderForumCardInner'));
     assert.ok(rendered.includes('renderDeveloperProfileCard'));
     assert.ok(rendered.includes('confirmBackdrop'), 'Layer konfirmasi khusus harus ada');

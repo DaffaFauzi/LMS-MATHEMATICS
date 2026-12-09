@@ -398,9 +398,23 @@ function isSafeUrl(url) {
   return /^https?:\/\//i.test(s) || /^data:image\/(png|jpeg|jpg|gif|webp);base64,/i.test(s) || /^svg:\/\/[a-z0-9_]+$/i.test(s);
 }
 
+function inferMimeTypeFromName(fileName, mimeType) {
+  var m = String(mimeType || '').trim().toLowerCase();
+  if (m === 'image/jpg' || m === 'image/pjpeg' || m === 'image/jfif') return 'image/jpeg';
+  if (m && m !== 'application/octet-stream') return m;
+  var name = String(fileName || '').toLowerCase();
+  if (/\.png$/.test(name)) return 'image/png';
+  if (/\.(jpe?g|jfif)$/.test(name)) return 'image/jpeg';
+  if (/\.gif$/.test(name)) return 'image/gif';
+  if (/\.webp$/.test(name)) return 'image/webp';
+  if (/\.pdf$/.test(name)) return 'application/pdf';
+  return m || 'application/octet-stream';
+}
+
 function uploadFileToDrive(folderSubName, fileName, mimeType, base64Data) {
+  var normalizedMime = inferMimeTypeFromName(fileName, mimeType);
   var allowedMimes = ['image/png', 'image/jpeg', 'image/jpg', 'image/gif', 'image/webp', 'application/pdf'];
-  if (allowedMimes.indexOf(mimeType) < 0) {
+  if (allowedMimes.indexOf(normalizedMime) < 0) {
     throw new Error('Tipe file tidak diizinkan. Hanya gambar (PNG/JPG/GIF/WEBP) atau PDF.');
   }
   var bytes = Utilities.base64Decode(base64Data);
@@ -409,23 +423,58 @@ function uploadFileToDrive(folderSubName, fileName, mimeType, base64Data) {
   }
   var props = PropertiesService.getScriptProperties();
   var rootFolderId = props.getProperty('DRIVE_ROOT_FOLDER_ID');
-  var rootFolder = rootFolderId ? DriveApp.getFolderById(rootFolderId) : DriveApp.getRootFolder();
+  var rootFolder = null;
+  if (rootFolderId) {
+    try {
+      rootFolder = DriveApp.getFolderById(rootFolderId);
+    } catch (e) {
+      rootFolder = null;
+    }
+  }
+  if (!rootFolder) rootFolder = DriveApp.getRootFolder();
   var subIter = rootFolder.getFoldersByName(folderSubName || 'Umum');
   var targetFolder = subIter.hasNext() ? subIter.next() : rootFolder.createFolder(folderSubName || 'Umum');
 
-  var blob = Utilities.newBlob(bytes, mimeType, fileName || 'lampiran');
+  var blob = Utilities.newBlob(bytes, normalizedMime, fileName || 'lampiran');
   var file = targetFolder.createFile(blob);
+  var publicShared = false;
   try {
     file.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
+    publicShared = true;
   } catch (e) {}
 
   var fileId = file.getId();
-  var isImage = mimeType.indexOf('image/') === 0;
+  var isImage = normalizedMime.indexOf('image/') === 0;
   return {
     id: fileId,
     name: file.getName(),
-    url: isImage ? ('https://drive.google.com/uc?export=view&id=' + fileId) : file.getUrl(),
+    mimeType: normalizedMime,
+    publicShared: publicShared,
+    url: isImage ? ('https://drive.google.com/thumbnail?id=' + fileId + '&sz=w1200') : file.getUrl(),
+    lh3Url: isImage ? ('https://lh3.googleusercontent.com/d/' + fileId + '=w1200') : '',
     viewUrl: file.getUrl()
+  };
+}
+
+function getDriveImageDataUrl(fileId) {
+  var fid = String(fileId || '').trim();
+  if (!fid || !/^[A-Za-z0-9_-]{4,120}$/.test(fid)) {
+    throw new Error('ID file gambar tidak valid.');
+  }
+  var file = DriveApp.getFileById(fid);
+  var mime = inferMimeTypeFromName(file.getName(), file.getMimeType());
+  if (mime.indexOf('image/') !== 0) {
+    throw new Error('File yang diminta bukan gambar.');
+  }
+  if (file.getSize && file.getSize() > 5 * 1024 * 1024) {
+    throw new Error('Ukuran gambar terlalu besar.');
+  }
+  var blob = file.getBlob();
+  var b64 = Utilities.base64Encode(blob.getBytes());
+  return {
+    id: fid,
+    mimeType: mime,
+    dataUrl: 'data:' + mime + ';base64,' + b64
   };
 }
 

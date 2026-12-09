@@ -292,17 +292,22 @@ function createGasEnvironment(options = {}) {
       return Array.from(hash).map(b => (b > 127 ? b - 256 : b));
     },
     newBlob(data, contentType = 'application/octet-stream', name = 'file') {
-      const buf = Buffer.isBuffer(data) ? data : Buffer.from(String(data));
+      const buf = Buffer.isBuffer(data) ? data : (Array.isArray(data) ? Buffer.from(data) : Buffer.from(String(data)));
       return {
         getBytes: () => Array.from(buf),
         getContentType: () => contentType,
         getName: () => name,
         getDataAsString: () => buf.toString('utf8'),
+        _bytes: buf,
         _size: buf.length
       };
     },
     base64Decode(str) {
       return Array.from(Buffer.from(String(str), 'base64'));
+    },
+    base64Encode(data) {
+      const buf = Buffer.isBuffer(data) ? data : (Array.isArray(data) ? Buffer.from(data) : Buffer.from(String(data)));
+      return buf.toString('base64');
     },
     formatDate(date, tz, fmt) {
       const d = date instanceof Date ? date : new Date(date);
@@ -328,6 +333,11 @@ function createGasEnvironment(options = {}) {
       getUrl: () => `https://drive.google.com/file/d/${fileData.id}/view`,
       getMimeType: () => fileData.mimeType,
       getSize: () => fileData.size,
+      getBlob: () => ({
+        getBytes: () => fileData.bytes || Buffer.from(''),
+        getContentType: () => fileData.mimeType,
+        getName: () => fileData.name
+      }),
       setSharing() {
         return this;
       }
@@ -362,6 +372,7 @@ function createGasEnvironment(options = {}) {
           name: blob.getName ? blob.getName() : 'file',
           mimeType: blob.getContentType ? blob.getContentType() : 'application/octet-stream',
           size: blob._size || 0,
+          bytes: blob._bytes || Buffer.from(''),
           parentId: folderData.id
         };
         driveFiles.set(id, fd);

@@ -58,6 +58,9 @@ function apiCall(action, payload, token) {
     case 'forum.delete':
       requireAuth(token, ['siswa', 'guru', 'admin']);
       return forumDeletePost(session, payload.id);
+    case 'media.getImageData':
+      requireAuth(token, ['siswa', 'guru', 'admin']);
+      return getDriveImageDataUrl(payload.fileId);
 
     // --- Siswa ---
     case 'siswa.getDashboard':
