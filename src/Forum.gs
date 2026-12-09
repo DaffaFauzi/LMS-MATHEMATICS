@@ -93,6 +93,9 @@ function forumListThreads(session, babNo, materiId) {
         return {
           id: rep.id,
           parent_id: rep.parent_id,
+          reply_to_id: String(rep.reply_to_id || ''),
+          reply_to_nama: String(rep.reply_to_nama || ''),
+          reply_to_isi: String(rep.reply_to_isi || ''),
           penulis_id: rep.penulis_id,
           penulis_nama: rep.penulis_nama || 'Pengguna',
           penulis_role: rep.penulis_role || 'siswa',
@@ -124,6 +127,9 @@ function forumCreatePost(session, payload) {
   var babNo = 0;
   var materiId = '';
   var materiJudul = '';
+  var replyToId = '';
+  var replyToNama = '';
+  var replyToIsi = '';
   var judul = '';
 
   if (parentId) {
@@ -138,6 +144,16 @@ function forumCreatePost(session, payload) {
     babNo = Number(parent.bab_no || 0);
     materiId = String(parent.materi_id || '').trim();
     materiJudul = String(parent.materi_judul || '').trim();
+
+    var reqReplyTo = String(payload.reply_to_id || '').trim();
+    if (reqReplyTo) {
+      var targetMsg = findById('Diskusi', reqReplyTo);
+      if (targetMsg && (String(targetMsg.id) === String(parent.id) || String(targetMsg.parent_id || '') === String(parent.id))) {
+        replyToId = String(targetMsg.id);
+        replyToNama = String(targetMsg.penulis_nama || 'Pengguna').slice(0, 80);
+        replyToIsi = String(targetMsg.isi || '').trim().slice(0, 140);
+      }
+    }
   } else {
     judul = String(payload.judul || '').trim();
     if (!judul) {
@@ -183,6 +199,9 @@ function forumCreatePost(session, payload) {
     penulis_nama: session.user.nama,
     penulis_role: session.user.role,
     parent_id: parentId,
+    reply_to_id: replyToId,
+    reply_to_nama: replyToNama,
+    reply_to_isi: replyToIsi,
     judul: judul,
     isi: isi
   }, 'DSK');

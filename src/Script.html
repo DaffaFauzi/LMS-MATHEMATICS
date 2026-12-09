@@ -27,6 +27,7 @@
     _materiForumSubBab: null,
     _forumThreads: [],
     _forumActiveId: null,
+    _forumReplyTo: null,
     _forumLiveTimer: null,
     _forumLiveSig: '',
     _forumPollingBusy: false,
@@ -1064,6 +1065,7 @@
       APP._forumLiveTimer = null;
     }
     APP._forumPollingBusy = false;
+    APP._forumReplyTo = null;
   }
 
   function isOnLiveForumPage() {
@@ -1249,8 +1251,11 @@
             '<div class="forum-chat-header" id="forumChatHeader"></div>' +
             '<div class="forum-chat-messages" id="forumChatMessages"></div>' +
             '<div class="chat-composer" id="forumChatComposer">' +
-              '<textarea id="forumChatInput" class="form-control" rows="1" maxlength="2000" placeholder="' + esc(t('forum_chat_ph')) + '" onkeydown="handleForumChatKey(event)"></textarea>' +
-              '<button type="button" class="btn" id="btnForumSendChat" onclick="sendLiveForumChat()">' + esc(t('forum_send_reply')) + '</button>' +
+              '<div id="forumReplyBar" class="chat-reply-bar hidden"></div>' +
+              '<div class="chat-composer-row">' +
+                '<textarea id="forumChatInput" class="form-control" rows="1" maxlength="2000" placeholder="' + esc(t('forum_chat_ph')) + '" oninput="autoGrowChatInput(this)" onkeydown="handleForumChatKey(event)"></textarea>' +
+                '<button type="button" class="btn" id="btnForumSendChat" onclick="sendLiveForumChat()">' + esc(t('forum_send_reply')) + '</button>' +
+              '</div>' +
             '</div>' +
           '</div>' +
         '</div>' +
@@ -1286,8 +1291,10 @@
       if (snip.length > 72) snip = snip.slice(0, 72) + '...';
       return '<div class="forum-topic-item ' + (isAct ? 'active' : '') + '" onclick="selectForumTopic(\'' + esc(th.id) + '\')">' +
         '<div class="flex justify-between items-center gap-1 mb-1">' +
-          '<div class="flex flex-wrap gap-1"><span class="pill small">' + esc(forumBabLabel(th.bab_no)) + '</span>' +
-          (th.materi_judul ? '<span class="pill small pill-purple" style="max-width:170px;overflow:hidden;text-overflow:ellipsis;">' + esc(th.materi_judul) + '</span>' : '') + '</div>' +
+          '<div class="flex flex-wrap items-center gap-1" style="min-width:0;flex:1;">' +
+            '<span class="pill small">' + esc(forumBabLabel(th.bab_no)) + '</span>' +
+            (th.materi_judul ? '<span class="pill small pill-purple forum-topic-subpill" title="' + esc(th.materi_judul) + '">' + esc(th.materi_judul) + '</span>' : '') +
+          '</div>' +
           '<span class="pill small pill-muted">' + esc(t('forum_replies_count', { n: th.jumlah_balasan || 0 })) + '</span>' +
         '</div>' +
         '<div style="font-weight:800;font-size:0.94em;margin-bottom:3px;line-height:1.3;">' + esc(th.judul) + '</div>' +
@@ -1316,11 +1323,14 @@
 
     var replies = active.balasan || [];
     var chatHtml =
-      '<div class="chat-bubble-topic">' +
-        '<div class="flex items-center gap-1 mb-1">' +
-          '<span class="chat-avatar ' + (active.penulis_role === 'guru' ? 'chat-avatar-guru' : (active.penulis_role === 'admin' ? 'chat-avatar-admin' : '')) + '">' + esc(forumInitials(active.penulis_nama)) + '</span>' +
-          '<div><strong>' + esc(active.penulis_nama) + '</strong> ' + roleBadgeHtml(active.penulis_role) +
-          '<div class="small muted">' + esc(formatDateShort(active.dibuat_pada)) + '</div></div>' +
+      '<div class="chat-bubble-topic" id="chatMsg_' + esc(active.id) + '">' +
+        '<div class="flex items-center justify-between gap-1 mb-1">' +
+          '<div class="flex items-center gap-1">' +
+            '<span class="chat-avatar ' + (active.penulis_role === 'guru' ? 'chat-avatar-guru' : (active.penulis_role === 'admin' ? 'chat-avatar-admin' : '')) + '">' + esc(forumInitials(active.penulis_nama)) + '</span>' +
+            '<div><strong>' + esc(active.penulis_nama) + '</strong> ' + roleBadgeHtml(active.penulis_role) +
+            '<div class="small muted">' + esc(formatDateShort(active.dibuat_pada)) + '</div></div>' +
+          '</div>' +
+          '<button type="button" class="chat-reply-btn" onclick="setForumReplyTo(\'' + esc(active.id) + '\')">↩ ' + esc(t('forum_reply_btn')) + '</button>' +
         '</div>' +
         '<div style="white-space:pre-wrap;line-height:1.55;">' + esc(active.isi) + '</div>' +
       '</div>';
@@ -1334,13 +1344,24 @@
         var canDelRep = APP.user && (isMe || APP.user.role !== 'siswa');
         var avCls = rep.penulis_role === 'guru' ? 'chat-avatar-guru' : (rep.penulis_role === 'admin' ? 'chat-avatar-admin' : '');
         var bubCls = isMe ? 'chat-bubble-me' : (isStaffRep ? 'chat-bubble-staff' : 'chat-bubble-other');
+        var quoteHtml = '';
+        if (rep.reply_to_id || rep.reply_to_nama) {
+          var qSnip = String(rep.reply_to_isi || '');
+          if (qSnip.length > 90) qSnip = qSnip.slice(0, 90) + '...';
+          quoteHtml = '<div class="chat-quote-box" onclick="scrollToChatMsg(\'' + esc(rep.reply_to_id || '') + '\')">' +
+            '<div style="font-weight:800;">↩ ' + esc(rep.reply_to_nama || '') + '</div>' +
+            '<div style="opacity:0.9;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' + esc(qSnip) + '</div>' +
+          '</div>';
+        }
         chatHtml +=
-          '<div class="chat-msg-row ' + (isMe ? 'chat-me' : 'chat-other') + '">' +
+          '<div class="chat-msg-row ' + (isMe ? 'chat-me' : 'chat-other') + '" id="chatMsg_' + esc(rep.id) + '">' +
             '<div class="chat-avatar ' + avCls + '">' + esc(forumInitials(rep.penulis_nama)) + '</div>' +
             '<div class="chat-bubble ' + bubCls + '">' +
+              quoteHtml +
               '<div class="flex items-center justify-between gap-1 mb-1" style="font-size:0.8em;">' +
                 '<div class="flex items-center flex-wrap gap-1"><strong>' + esc(isMe ? t('forum_you_lbl') : rep.penulis_nama) + '</strong>' + (isMe ? '' : ' ' + roleBadgeHtml(rep.penulis_role)) + '</div>' +
                 '<div class="flex items-center gap-1"><span class="small muted">' + esc(formatDateShort(rep.dibuat_pada).slice(11)) + '</span>' +
+                  '<button type="button" class="chat-reply-btn" title="' + esc(t('forum_reply_btn')) + '" onclick="setForumReplyTo(\'' + esc(rep.id) + '\')">↩</button>' +
                   (canDelRep ? '<button type="button" title="' + esc(t('btn_delete')) + '" style="border:none;background:transparent;color:inherit;cursor:pointer;font-weight:800;padding:0 4px;opacity:0.8;" onclick="deleteForumPostUi(\'' + esc(rep.id) + '\',\'' + esc(active.id) + '\')">×</button>' : '') +
                 '</div>' +
               '</div>' +
@@ -1352,6 +1373,7 @@
 
     var wasNearBottom = (msgEl.scrollHeight - msgEl.scrollTop - msgEl.clientHeight) < 80;
     msgEl.innerHTML = chatHtml;
+    renderForumReplyBar();
     if (scrollToBottom || wasNearBottom || replies.length > (prevReplyCount || 0)) {
       msgEl.scrollTop = msgEl.scrollHeight;
     }
@@ -1359,7 +1381,66 @@
 
   function selectForumTopic(threadId) {
     APP._forumActiveId = threadId;
+    APP._forumReplyTo = null;
     updateLiveForumPanels(true, 0);
+  }
+
+  function autoGrowChatInput(el) {
+    if (!el) return;
+    el.style.height = 'auto';
+    el.style.height = Math.min(120, Math.max(44, el.scrollHeight)) + 'px';
+  }
+
+  function setForumReplyTo(msgId) {
+    var active = (APP._forumThreads || []).find(function (x) { return x.id === APP._forumActiveId; });
+    if (!active) return;
+    var target = (String(active.id) === String(msgId))
+      ? active
+      : (active.balasan || []).find(function (r) { return String(r.id) === String(msgId); });
+    if (!target) return;
+    APP._forumReplyTo = {
+      id: target.id,
+      nama: target.penulis_nama || 'Pengguna',
+      isi: String(target.isi || '').trim()
+    };
+    renderForumReplyBar();
+    var inp = document.getElementById('forumChatInput');
+    if (inp) inp.focus();
+  }
+
+  function clearForumReplyTo() {
+    APP._forumReplyTo = null;
+    renderForumReplyBar();
+  }
+
+  function renderForumReplyBar() {
+    var bar = document.getElementById('forumReplyBar');
+    if (!bar) return;
+    var rt = APP._forumReplyTo;
+    if (!rt) {
+      bar.classList.add('hidden');
+      bar.innerHTML = '';
+      return;
+    }
+    var snip = String(rt.isi || '');
+    if (snip.length > 85) snip = snip.slice(0, 85) + '...';
+    bar.classList.remove('hidden');
+    bar.innerHTML =
+      '<div class="chat-reply-bar-text">' +
+        '<strong>↩ ' + esc(t('forum_replying_to', { name: rt.nama })) + ':</strong> ' +
+        '<span class="muted">' + esc(snip) + '</span>' +
+      '</div>' +
+      '<button type="button" class="chat-reply-btn" title="' + esc(t('forum_cancel_reply')) + '" onclick="clearForumReplyTo()">×</button>';
+  }
+
+  function scrollToChatMsg(msgId) {
+    if (!msgId) return;
+    var el = document.getElementById('chatMsg_' + msgId);
+    if (!el) return;
+    el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    el.classList.remove('chat-msg-highlight');
+    void el.offsetWidth;
+    el.classList.add('chat-msg-highlight');
   }
 
   function handleForumChatKey(e) {
@@ -1374,17 +1455,28 @@
     if (!inp || !APP._forumActiveId) return;
     var isi = String(inp.value || '').trim();
     if (!isi) return;
+    var replyTarget = APP._forumReplyTo;
     var btn = document.getElementById('btnForumSendChat');
     if (btn) btn.disabled = true;
     inp.value = '';
-    gasCall('forum.create', { parent_id: APP._forumActiveId, isi: isi }, { silent: true })
+    autoGrowChatInput(inp);
+    APP._forumReplyTo = null;
+    renderForumReplyBar();
+    gasCall('forum.create', {
+      parent_id: APP._forumActiveId,
+      reply_to_id: replyTarget ? replyTarget.id : '',
+      isi: isi
+    }, { silent: true })
       .then(function () {
         if (btn) btn.disabled = false;
         pollForumLiveOnce(true);
       })
       .catch(function () {
         if (btn) btn.disabled = false;
+        APP._forumReplyTo = replyTarget;
+        renderForumReplyBar();
         inp.value = isi;
+        autoGrowChatInput(inp);
       });
   }
 
@@ -2559,6 +2651,7 @@
   function openMateriSubBabForum(subBab) {
     APP._materiForumSubBab = subBab;
     APP._forumActiveId = null;
+    APP._forumReplyTo = null;
     var slot = document.getElementById('materiSubBabForumSlot');
     if (!slot) return;
     slot.innerHTML =
@@ -2586,8 +2679,11 @@
             '<div class="forum-chat-header" id="forumChatHeader"></div>' +
             '<div class="forum-chat-messages" id="forumChatMessages"></div>' +
             '<div class="chat-composer" id="forumChatComposer">' +
-              '<textarea id="forumChatInput" class="form-control" rows="1" maxlength="2000" placeholder="' + esc(t('forum_chat_ph')) + '" onkeydown="handleForumChatKey(event)"></textarea>' +
-              '<button type="button" class="btn" id="btnForumSendChat" onclick="sendLiveForumChat()">' + esc(t('forum_send_reply')) + '</button>' +
+              '<div id="forumReplyBar" class="chat-reply-bar hidden"></div>' +
+              '<div class="chat-composer-row">' +
+                '<textarea id="forumChatInput" class="form-control" rows="1" maxlength="2000" placeholder="' + esc(t('forum_chat_ph')) + '" oninput="autoGrowChatInput(this)" onkeydown="handleForumChatKey(event)"></textarea>' +
+                '<button type="button" class="btn" id="btnForumSendChat" onclick="sendLiveForumChat()">' + esc(t('forum_send_reply')) + '</button>' +
+              '</div>' +
             '</div>' +
           '</div>' +
         '</div>' +

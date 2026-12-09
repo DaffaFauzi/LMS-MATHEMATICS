@@ -419,9 +419,19 @@ function run() {
     }, guru1.token);
     assert.strictEqual(reply.penulis_role, 'guru');
 
+    // Balas spesifik ke chat tertentu (quote-reply) oleh siswa maupun guru
+    const quoteReply = env.call('apiCall', 'forum.create', {
+      parent_id: topic.id,
+      reply_to_id: reply.id,
+      isi: 'Terima kasih Bu Sari, sekarang saya paham!'
+    }, siswa1.token);
+    assert.strictEqual(quoteReply.reply_to_id, reply.id);
+    assert.ok(quoteReply.reply_to_isi.includes('20 + 15 = 35'));
+
     const filtered = env.call('apiCall', 'forum.list', { babNo: 2 }, siswa1.token);
     const foundTopic = filtered.find(t => t.id === topic.id);
-    assert.ok(foundTopic && foundTopic.jumlah_balasan === 1);
+    assert.ok(foundTopic && foundTopic.jumlah_balasan === 2);
+    assert.strictEqual(foundTopic.balasan[1].reply_to_id, reply.id);
 
     // Siswa lain tidak boleh menghapus topik milik siswa1
     assert.throws(() => env.call('apiCall', 'forum.delete', { id: topic.id }, siswa4.token), /Akses ditolak/);
@@ -522,6 +532,8 @@ function run() {
     assert.ok(rendered.includes('forumSubBabSelect'), 'Filter sub-bab di Forum Diskusi wajib ada');
     assert.ok(rendered.includes('startForumLiveSync'), 'Auto-sync live chat forum wajib ada');
     assert.ok(rendered.includes('sendLiveForumChat'), 'Live chat composer forum wajib ada');
+    assert.ok(rendered.includes('setForumReplyTo'), 'Fitur reply chat tertentu wajib ada');
+    assert.ok(rendered.includes('forumReplyBar'), 'Bar pratinjau reply chat wajib ada');
     assert.ok(rendered.includes('staff-hero'), 'Hero banner modern Guru/Admin wajib ada');
     assert.ok(rendered.includes('stat-card'), 'Kartu KPI modern Guru/Admin wajib ada');
     assert.ok(rendered.includes('parent-report-banner'), 'Banner laporan orang tua modern wajib ada');
