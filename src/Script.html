@@ -2644,6 +2644,13 @@
       gasCall('guru.saveDevProfile', payload).then(function (updated) {
         APP._pendingDevFoto = null;
         APP._devProfile = updated;
+        if (APP.user && updated && updated.nama) {
+          APP.user.nama = updated.nama;
+          var badge = document.getElementById('staffUserBadge');
+          if (badge) badge.textContent = APP.user.nama + ' (' + t('role_' + APP.user.role).toUpperCase() + ')';
+          var heroTitle = document.querySelector('.staff-hero h2');
+          if (heroTitle) heroTitle.textContent = t('st_welcome', { name: APP.user.nama });
+        }
         closeModal();
         showToast(t('dev_toast_saved'), 'success');
         var card = document.getElementById('devProfileCard');

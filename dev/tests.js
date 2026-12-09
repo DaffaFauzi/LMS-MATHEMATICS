@@ -464,29 +464,31 @@ function run() {
     }, guru1.token), /tidak valid/);
 
     const savedDev = env.call('apiCall', 'guru.saveDevProfile', {
-      nama: 'Ahmad Developer, S.Pd.',
+      nama: 'Ahmad Developer',
       peran: 'Pengembang LMS MathSmart',
       instansi: 'Universitas Pendidikan',
       email: 'ahmad@contoh.id',
       foto_url: 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAA==',
       biografi: 'Lulusan Pendidikan Matematika yang fokus pada media ajar SD.'
     }, guru1.token);
-    assert.strictEqual(savedDev.nama, 'Ahmad Developer, S.Pd.');
+    assert.strictEqual(savedDev.nama, 'Ahmad Developer');
     assert.ok(savedDev.foto_url.startsWith('data:image/jpeg;base64,'));
+    const g1SessionAfter = env.call('apiCall', 'checkSession', {}, guru1.token);
+    assert.strictEqual(g1SessionAfter.user.nama, 'Ahmad Developer', 'Nama akun guru1 wajib ikut tersinkron tanpa S.Pd.');
 
     // Isolasi profil pengembang per guru: perubahan oleh guru1 tidak menimpa guru2/guru5
     const guru2Login = env.call('apiCall', 'login', { username: 'guru2', password: 'guru123' });
     const g2Dash = env.call('apiCall', 'guru.getDashboard', {}, guru2Login.token);
-    assert.notStrictEqual(g2Dash.devProfile.nama, 'Ahmad Developer, S.Pd.', 'Profil guru2 tidak boleh tertimpa oleh guru1');
+    assert.notStrictEqual(g2Dash.devProfile.nama, 'Ahmad Developer', 'Profil guru2 tidak boleh tertimpa oleh guru1');
     assert.strictEqual(g2Dash.devProfile.foto_url, 'svg://dev_avatar', 'Foto guru2 harus tetap terpisah dari guru1');
     const savedDevG2 = env.call('apiCall', 'guru.saveDevProfile', {
-      nama: 'Pak Budi Santoso, S.Pd.',
+      nama: 'Pak Budi Santoso',
       foto_url: 'https://drive.google.com/thumbnail?id=GURU2FOTO&sz=w1200',
       biografi: 'Biografi khusus Guru 2.'
     }, guru2Login.token);
-    assert.strictEqual(savedDevG2.nama, 'Pak Budi Santoso, S.Pd.');
+    assert.strictEqual(savedDevG2.nama, 'Pak Budi Santoso');
     const g1DashAfter = env.call('apiCall', 'guru.getDashboard', {}, guru1.token);
-    assert.strictEqual(g1DashAfter.devProfile.nama, 'Ahmad Developer, S.Pd.', 'Profil guru1 harus tetap terjaga');
+    assert.strictEqual(g1DashAfter.devProfile.nama, 'Ahmad Developer', 'Profil guru1 harus tetap terjaga');
     assert.ok(g1DashAfter.devProfile.foto_url.startsWith('data:image/jpeg;base64,'), 'Foto guru1 harus tetap terjaga');
 
     // Upload foto profil (bahkan dengan mimeType kosong -> infer dari ekstensi .jpg) + proxy media.getImageData

@@ -64,6 +64,15 @@ function adminSaveUser(session, payload) {
       patch.password_hash = hashPassword(payload.password, s);
     }
     savedUser = updateRowById('Pengguna', id, patch);
+    try {
+      var devKey = 'dev_nama_' + id;
+      var cfg = getSchoolMetaMap();
+      if (cfg[devKey] !== undefined) {
+        var devPatch = {};
+        devPatch[devKey] = nama;
+        upsertPengaturanMap(devPatch);
+      }
+    } catch (e) {}
     writeLog(session.user, 'ADMIN_UPDATE_USER', username, { role: role, aktif: aktif });
   } else {
     var pwd = payload.password ? String(payload.password) : (role + '123');

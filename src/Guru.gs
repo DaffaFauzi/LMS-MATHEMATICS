@@ -114,8 +114,9 @@ function guruSaveDeveloperProfile(session, payload) {
   if (!isSafeUrl(fotoUrl)) {
     throw new Error('Tautan foto pengembang tidak valid.');
   }
+  var namaClean = nama.slice(0, 120);
   var patch = {};
-  patch[devProfileKey(uid, 'nama')] = nama.slice(0, 120);
+  patch[devProfileKey(uid, 'nama')] = namaClean;
   patch[devProfileKey(uid, 'peran')] = String(payload.peran || '').trim().slice(0, 160);
   patch[devProfileKey(uid, 'instansi')] = String(payload.instansi || '').trim().slice(0, 160);
   patch[devProfileKey(uid, 'email')] = String(payload.email || '').trim().slice(0, 120);
@@ -124,9 +125,11 @@ function guruSaveDeveloperProfile(session, payload) {
 
   upsertPengaturanMap(patch);
   try {
-    updateRowById('Pengguna', uid, { foto_url: fotoUrl });
+    updateRowById('Pengguna', uid, { nama: namaClean, foto_url: fotoUrl });
   } catch (e) {}
-  writeLog(session.user, 'GURU_SAVE_DEV_PROFILE', uid, nama.slice(0, 120));
+  session.user.nama = namaClean;
+  session.user.foto_url = fotoUrl;
+  writeLog(session.user, 'GURU_SAVE_DEV_PROFILE', uid, namaClean);
   return getDeveloperProfile(session);
 }
 
