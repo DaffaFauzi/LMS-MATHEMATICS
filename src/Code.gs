@@ -25,13 +25,13 @@ function apiCall(action, payload, token) {
 
   // Endpoint publik (tanpa sesi)
   if (action === 'login') {
-    return loginUser(payload.username, payload.password);
+    return attachBootstrapData(loginUser(payload.username, payload.password));
   }
   if (action === 'logout') {
     return logoutUser(token);
   }
   if (action === 'checkSession') {
-    return verifySession(token);
+    return attachBootstrapData(verifySession(token));
   }
 
   // Semua aksi di bawah ini wajib memiliki sesi valid
@@ -271,6 +271,22 @@ function getSchoolMetaMap() {
     out[rows[i].kunci] = rows[i].nilai;
   }
   return out;
+}
+
+function attachBootstrapData(authRes) {
+  if (!authRes || !authRes.user) return authRes;
+  var session = {
+    token: authRes.token,
+    user: authRes.user,
+    permissions: authRes.permissions
+  };
+  authRes.kelasList = listKelasForUser(session);
+  authRes.babList = listBabAll();
+  authRes.schoolMeta = getSchoolMetaMap();
+  authRes.dashboard = (authRes.user.role === 'siswa')
+    ? siswaGetDashboard(session)
+    : guruGetDashboard(session);
+  return authRes;
 }
 
 function listBabAll() {

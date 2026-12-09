@@ -81,10 +81,10 @@
     --primary-soft: #e0f2fe;
     --primary-ink: #0369a1;
     --radius: 18px;
-    --base-size: calc(16px * var(--student-scale, 1));
+    --base-size: calc(clamp(14.5px, 0.25vw + 13.8px, 16px) * var(--student-scale, 1));
     --font-main: 'Nunito', 'Plus Jakarta Sans', 'Segoe UI', system-ui, sans-serif;
     --font-display: 'Baloo 2', 'Nunito', sans-serif;
-    line-height: 1.65;
+    line-height: 1.62;
   }
 
   /* Tema Profesional & Rapi untuk Guru & Admin */
@@ -95,7 +95,7 @@
     --primary-soft: #e0e7ff;
     --primary-ink: #1e40af;
     --radius: 12px;
-    --base-size: 14.5px;
+    --base-size: clamp(13.8px, 0.18vw + 13.2px, 15px);
     --font-main: 'Plus Jakarta Sans', 'Segoe UI', system-ui, sans-serif;
     --font-display: 'Plus Jakarta Sans', 'Segoe UI', sans-serif;
     line-height: 1.55;
@@ -182,12 +182,15 @@
   html, body {
     margin: 0;
     padding: 0;
+    max-width: 100%;
+    overflow-x: hidden;
     background: var(--bg);
     color: var(--text);
     font-family: var(--font-main);
     font-size: var(--base-size);
     line-height: 1.6;
     -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
   }
 
   h1, h2, h3, h4 {
@@ -197,10 +200,10 @@
     line-height: 1.25;
     letter-spacing: -0.01em;
   }
-  h1 { font-size: 1.75rem; font-weight: 800; }
-  h2 { font-size: 1.38rem; font-weight: 800; }
-  h3 { font-size: 1.15rem; font-weight: 700; }
-  h4 { font-size: 1.02rem; font-weight: 700; }
+  h1 { font-size: clamp(1.4rem, 1.2vw + 1.1rem, 1.78rem); font-weight: 800; }
+  h2 { font-size: clamp(1.18rem, 0.8vw + 0.98rem, 1.4rem); font-weight: 800; }
+  h3 { font-size: clamp(1.02rem, 0.4vw + 0.92rem, 1.16rem); font-weight: 700; }
+  h4 { font-size: clamp(0.95rem, 0.25vw + 0.88rem, 1.04rem); font-weight: 700; }
 
   a { color: var(--primary-ink); }
   code {
@@ -218,11 +221,19 @@
     outline-offset: 2px;
   }
 
-  /* Animasi ringan pindah halaman */
-  .view-fade { animation: msFadeUp 0.22s ease-out; }
+  /* Animasi halus & pasti (GPU-composited, bebas lag) */
+  .view-fade { animation: msFadeUp 0.28s cubic-bezier(0.22, 1, 0.36, 1) both; }
   @keyframes msFadeUp {
-    from { opacity: 0; transform: translateY(6px); }
+    from { opacity: 0; transform: translateY(8px); }
     to { opacity: 1; transform: translateY(0); }
+  }
+  @keyframes msBackdropIn {
+    from { opacity: 0; }
+    to { opacity: 1; }
+  }
+  @keyframes msModalPop {
+    from { opacity: 0; transform: translateY(12px) scale(0.97); }
+    to { opacity: 1; transform: translateY(0) scale(1); }
   }
   @media (prefers-reduced-motion: reduce) {
     .view-fade, .confetti-piece, .ms-float, * { animation: none !important; transition: none !important; }
@@ -252,9 +263,9 @@
   }
 
   .grid { display: grid; gap: 18px; }
-  .grid-2 { grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); }
-  .grid-3 { grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); }
-  .grid-4 { grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); }
+  .grid-2 { grid-template-columns: repeat(auto-fit, minmax(min(280px, 100%), 1fr)); }
+  .grid-3 { grid-template-columns: repeat(auto-fit, minmax(min(230px, 100%), 1fr)); }
+  .grid-4 { grid-template-columns: repeat(auto-fit, minmax(min(170px, 100%), 1fr)); }
 
   /* Kartu */
   .card {
@@ -765,40 +776,50 @@
   .toast-info { background: linear-gradient(135deg, #2563eb, #1d4ed8); }
 
   .modal-backdrop {
-    position: fixed; inset: 0; background: rgba(15, 23, 42, 0.58);
-    backdrop-filter: blur(4px); z-index: 90; display: flex; align-items: center; justify-content: center; padding: 18px;
+    position: fixed; inset: 0; background: rgba(15, 23, 42, 0.56);
+    z-index: 90; display: flex; align-items: center; justify-content: center; padding: 18px;
+    animation: msBackdropIn 0.18s ease-out both;
+  }
+  .confirm-backdrop { z-index: 105; background: rgba(15, 23, 42, 0.62); }
+  @media (min-width: 861px) {
+    .modal-backdrop { backdrop-filter: blur(2px); }
   }
   .modal-box {
     background: var(--modal-bg); color: var(--text); border: 1px solid var(--border);
-    border-radius: 20px; max-width: 720px; width: 100%; max-height: 90vh; overflow-y: auto;
+    border-radius: 20px; max-width: 720px; width: 100%; max-height: 88dvh; overflow-y: auto;
     padding: 24px 26px; box-shadow: 0 24px 56px rgba(0, 0, 0, 0.34);
+    animation: msModalPop 0.24s cubic-bezier(0.22, 1, 0.36, 1) both;
   }
   .modal-box .flex.justify-between { gap: 12px; flex-wrap: wrap; }
+  .confirm-box {
+    max-width: 420px; text-align: center; padding: 26px 26px 24px;
+  }
+  .confirm-icon {
+    width: 54px; height: 54px; border-radius: 999px; margin: 0 auto 14px;
+    display: inline-flex; align-items: center; justify-content: center;
+    font-size: 1.5rem; font-weight: 800; line-height: 1;
+  }
+  .confirm-icon-info { background: var(--primary-soft); color: var(--primary-ink); }
+  .confirm-icon-danger { background: var(--danger-soft); color: var(--danger-ink); }
+  .confirm-title { margin: 0 0 8px; font-size: 1.18rem; }
+  .confirm-msg { margin: 0 0 22px; font-size: 0.94rem; line-height: 1.55; }
+  .confirm-actions { display: flex; justify-content: center; gap: 12px; flex-wrap: wrap; }
+  .confirm-actions .btn { min-width: 124px; }
 
   .loading-overlay {
     position: fixed; inset: 0; background: var(--overlay-bg); color: var(--text);
-    z-index: 95; display: flex; flex-direction: column; align-items: center; justify-content: center;
-    gap: 10px; backdrop-filter: blur(2px);
+    z-index: 110; display: flex; flex-direction: column; align-items: center; justify-content: center;
+    gap: 10px; animation: msBackdropIn 0.16s ease-out both;
   }
   .loading-pill {
     background: var(--surface); color: var(--text); border: 1px solid var(--border);
-    border-radius: 16px; padding: 18px 26px; display: flex; flex-direction: column;
-    align-items: center; gap: 10px; box-shadow: var(--shadow);
+    border-radius: 18px; padding: 20px 28px; display: flex; flex-direction: column;
+    align-items: center; gap: 12px; box-shadow: 0 18px 40px rgba(15, 23, 42, 0.18);
+    animation: msModalPop 0.22s cubic-bezier(0.22, 1, 0.36, 1) both;
   }
-  .post-login-splash {
-    position: fixed; inset: 0; background: linear-gradient(135deg, #0f172a, #1e3a8a);
-    z-index: 96; display: flex; align-items: center; justify-content: center; padding: 20px;
-  }
-  .splash-card {
-    max-width: 420px; width: 100%; text-align: center;
-    background: rgba(15, 23, 42, 0.72); border: 1px solid rgba(255, 255, 255, 0.16);
-    border-radius: 22px; padding: 28px 24px;
-  }
-  .splash-progress-track { height: 10px; background: rgba(255, 255, 255, 0.14); border-radius: 999px; overflow: hidden; margin: 16px 0 10px; }
-  .splash-progress-fill { height: 100%; width: 70%; background: linear-gradient(90deg, #38bdf8, #4ade80); border-radius: 999px; transition: width 0.35s ease; }
   .ms-float { animation: msFloat 2.6s ease-in-out infinite; }
   @keyframes msFloat { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-6px); } }
-  .spinner { width: 42px; height: 42px; border: 4px solid var(--border); border-top-color: var(--primary); border-radius: 50%; animation: spin 0.75s linear infinite; }
+  .spinner { width: 40px; height: 40px; border: 4px solid var(--border); border-top-color: var(--primary); border-radius: 50%; animation: spin 0.72s linear infinite; }
   @keyframes spin { to { transform: rotate(360deg); } }
 
   /* Cetak Resmi & Rapor Mini */
@@ -870,18 +891,30 @@
   }
 
   .mobile-menu-btn { display: none; }
+  @media (min-width: 1440px) {
+    .content-area { max-width: 1260px; padding: 26px 32px; }
+    .siswa-header, .siswa-top-nav { padding-left: 32px; padding-right: 32px; }
+  }
   @media (max-width: 860px) {
     .staff-shell { height: auto; min-height: 100vh; overflow: visible; }
     .staff-main { height: auto; overflow-y: visible; }
-    .sidebar { position: fixed; top: 0; bottom: 0; left: 0; height: 100vh; z-index: 40; transform: translateX(-100%); }
+    .sidebar { position: fixed; top: 0; bottom: 0; left: 0; height: 100dvh; z-index: 40; transform: translateX(-100%); }
     .sidebar.open { transform: translateX(0); }
     .mobile-menu-btn { display: inline-flex; }
-    .content-area { padding: 16px; }
-    .topbar, .siswa-header { padding: 12px 16px; }
+    .content-area { padding: 16px 14px; }
+    .topbar, .siswa-header { padding: 12px 14px; gap: 10px; }
+    .header-actions { gap: 8px; }
+    .card { padding: 16px 16px; }
+    .card-soft { padding: 12px 14px; }
+    .mascot-banner { padding: 16px 18px; gap: 14px; }
+    .mascot-banner > svg { width: 72px; height: 72px; }
     .koreksi-split { grid-template-columns: 1fr; }
     .siswa-top-nav { display: none; }
     .bottom-nav { display: flex; }
-    .dev-photo-box { width: 96px; height: 96px; }
+    .dev-photo-box { width: 92px; height: 92px; }
+    .modal-box { padding: 20px 18px; border-radius: 18px; }
+    .confirm-box { padding: 22px 18px 20px; }
+    .ms-table th, .ms-table td { padding: 10px 10px; font-size: 0.88em; }
     .login-card { padding: 18px 18px 20px; border-radius: 20px; }
     .toast-container {
       bottom: 84px;
@@ -892,5 +925,12 @@
       max-width: 380px;
       align-items: center;
     }
+  }
+  @media (max-width: 480px) {
+    .btn { padding: 9px 14px; font-size: 0.88em; }
+    .btn-sm { padding: 6px 11px; font-size: 0.82em; }
+    .pref-btn { padding: 4px 8px; font-size: 0.78rem; }
+    .theme-toggle-btn { padding: 5px 9px; font-size: 0.78rem; }
+    .confirm-actions .btn { flex: 1; min-width: 110px; }
   }
 </style>

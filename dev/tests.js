@@ -455,6 +455,11 @@ function run() {
     assert.ok(rendered.includes('loadSiswaForum'), 'Fungsi loadSiswaForum wajib ada');
     assert.ok(rendered.includes('renderForumCardInner'));
     assert.ok(rendered.includes('renderDeveloperProfileCard'));
+    assert.ok(rendered.includes('confirmBackdrop'), 'Layer konfirmasi khusus harus ada');
+    assert.ok(rendered.includes('confirmAddOrEdit'), 'Konfirmasi tambah/edit harus ada');
+    assert.ok(!rendered.includes('postLoginSplash'), 'Splash screen delay lama harus sudah dihapus');
+    assert.ok(Array.isArray(siswa1.kelasList) && Array.isArray(siswa1.babList) && siswa1.dashboard, 'Login siswa wajib mengembalikan bootstrap dashboard langsung');
+    assert.ok(Array.isArray(guru1.kelasList) && guru1.dashboard && guru1.dashboard.devProfile, 'Login guru wajib mengembalikan bootstrap dashboard langsung');
   });
 
   console.log(`\nRingkasan Uji: ${passed} lulus, ${failed} gagal.`);

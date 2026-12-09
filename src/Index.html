@@ -21,27 +21,15 @@
     </div>
   </div>
 
-  <!-- Loading Screen Transisi Sesudah Login -->
-  <div id="postLoginSplash" class="post-login-splash hidden" role="status" aria-live="polite">
-    <div class="splash-card">
-      <div id="splashVisual" class="ms-float" style="display:inline-block;margin-bottom:10px;">
-        <svg width="92" height="92"><use href="#ms-mascot"></use></svg>
-      </div>
-      <div id="splashRoleBadge" class="pill" style="background:rgba(255,255,255,0.16);color:#fff;border-color:rgba(255,255,255,0.28);margin-bottom:10px;" data-i18n="splash_badge">Memuat Ruang Kerja</div>
-      <h2 id="splashTitle" style="color:#fff;font-size:1.55rem;margin-bottom:6px;" data-i18n="splash_title">Selamat datang di MathSmart!</h2>
-      <p id="splashSubtitle" style="color:#cbd5e1;font-size:0.95rem;margin:0;" data-i18n="splash_subtitle">Sedang menyiapkan data kelas, materi, dan aktivitas terbaru Anda...</p>
-      <div class="splash-progress-track">
-        <div id="splashProgressFill" class="splash-progress-fill"></div>
-      </div>
-      <div id="splashStepText" style="font-size:0.82rem;color:#93c5fd;font-weight:700;" data-i18n="splash_step">Menyinkronkan sesi &amp; hak akses...</div>
-    </div>
-  </div>
-
   <div id="confettiContainer" class="confetti-container" aria-hidden="true"></div>
   <div id="toastContainer" class="toast-container" aria-live="polite"></div>
 
-  <div id="modalBackdrop" class="modal-backdrop hidden">
+  <div id="modalBackdrop" class="modal-backdrop hidden" role="dialog" aria-modal="true">
     <div class="modal-box" id="modalBox"></div>
+  </div>
+
+  <div id="confirmBackdrop" class="modal-backdrop confirm-backdrop hidden" role="dialog" aria-modal="true">
+    <div class="modal-box confirm-box" id="confirmBox"></div>
   </div>
 
   <div id="appRoot">

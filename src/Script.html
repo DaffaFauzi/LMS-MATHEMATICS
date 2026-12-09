@@ -322,15 +322,6 @@
     return out + '</div>';
   }
 
-  function showPostLoginSplash(user) {
-    var el = document.getElementById('postLoginSplash');
-    if (!el) return;
-    document.getElementById('splashRoleBadge').textContent = t('role_' + user.role).toUpperCase();
-    document.getElementById('splashTitle').textContent = t('toast_welcome', { name: user.nama });
-    el.classList.remove('hidden');
-    setTimeout(function () { el.classList.add('hidden'); }, 650);
-  }
-
   // === Wrapper google.script.run berbasis Promise ===
   function gasCall(action, payload, options) {
     options = options || {};
@@ -395,19 +386,48 @@
     document.getElementById('modalBox').innerHTML = '';
   }
 
-  function showConfirmModal(title, message, confirmLabel, onConfirm, danger) {
-    openModal(
-      '<h3>' + esc(title) + '</h3>' +
-      '<p class="mt-1 mb-2">' + esc(message) + '</p>' +
-      '<div class="flex justify-between gap-1">' +
-        '<button class="btn btn-outline" onclick="closeModal()">' + esc(t('btn_cancel')) + '</button>' +
-        '<button id="btnConfirmModalOk" class="btn ' + (danger ? 'btn-danger' : '') + '">' + esc(confirmLabel || t('btn_confirm')) + '</button>' +
-      '</div>'
-    );
+  var _confirmCancelCb = null;
+
+  function closeConfirmModal(wasConfirmed) {
+    var bd = document.getElementById('confirmBackdrop');
+    if (bd) bd.classList.add('hidden');
+    var box = document.getElementById('confirmBox');
+    if (box) box.innerHTML = '';
+    var cancelCb = _confirmCancelCb;
+    _confirmCancelCb = null;
+    if (!wasConfirmed && typeof cancelCb === 'function') cancelCb();
+  }
+
+  function showConfirmModal(title, message, confirmLabel, onConfirm, danger, onCancel) {
+    _confirmCancelCb = onCancel || null;
+    var box = document.getElementById('confirmBox');
+    var bd = document.getElementById('confirmBackdrop');
+    var icHtml = danger
+      ? '<div class="confirm-icon confirm-icon-danger" aria-hidden="true">!</div>'
+      : '<div class="confirm-icon confirm-icon-info" aria-hidden="true">?</div>';
+    box.innerHTML =
+      icHtml +
+      '<h3 class="confirm-title">' + esc(title) + '</h3>' +
+      '<p class="confirm-msg muted">' + esc(message) + '</p>' +
+      '<div class="confirm-actions">' +
+        '<button type="button" class="btn btn-outline" onclick="closeConfirmModal(false)">' + esc(t('btn_cancel')) + '</button>' +
+        '<button type="button" id="btnConfirmModalOk" class="btn ' + (danger ? 'btn-danger' : '') + '">' + esc(confirmLabel || t('btn_confirm')) + '</button>' +
+      '</div>';
+    bd.classList.remove('hidden');
     document.getElementById('btnConfirmModalOk').onclick = function () {
-      closeModal();
+      closeConfirmModal(true);
       onConfirm();
     };
+  }
+
+  function confirmAddOrEdit(isEdit, onConfirm) {
+    showConfirmModal(
+      isEdit ? t('cfm_edit_t') : t('cfm_add_t'),
+      isEdit ? t('cfm_edit_m') : t('cfm_add_m'),
+      isEdit ? t('cfm_edit_ok') : t('cfm_add_ok'),
+      onConfirm,
+      false
+    );
   }
 
   function esc(str) {
@@ -507,6 +527,9 @@
     document.getElementById('modalBackdrop').addEventListener('click', function (e) {
       if (e.target.id === 'modalBackdrop') closeModal();
     });
+    document.getElementById('confirmBackdrop').addEventListener('click', function (e) {
+      if (e.target.id === 'confirmBackdrop') closeConfirmModal(false);
+    });
     document.addEventListener('keydown', handleGlobalKeydown);
 
     if (APP.token) {
@@ -525,6 +548,18 @@
   });
 
   function handleGlobalKeydown(e) {
+    if (e.key === 'Escape') {
+      var cbd = document.getElementById('confirmBackdrop');
+      if (cbd && !cbd.classList.contains('hidden')) {
+        closeConfirmModal(false);
+        return;
+      }
+      var mbd = document.getElementById('modalBackdrop');
+      if (mbd && !mbd.classList.contains('hidden')) {
+        closeModal();
+        return;
+      }
+    }
     if (!APP.examState || APP.activeSiswaView !== 'examRunner') return;
     var tag = (e.target && e.target.tagName) ? e.target.tagName.toLowerCase() : '';
     if (tag === 'input' || tag === 'textarea' || tag === 'select' || (e.target && e.target.isContentEditable)) return;
@@ -570,13 +605,24 @@
     return false;
   }
 
-  function onAuthSuccess(res, withSplash) {
+  function onAuthSuccess(res, isFreshLogin) {
     APP.token = res.token;
     APP.user = res.user;
     APP.permissions = res.permissions;
     sessionStorage.setItem('mathsmart_token', res.token);
+    var pwdEl = document.getElementById('loginPassword');
+    if (pwdEl) pwdEl.value = '';
 
-    if (withSplash) showPostLoginSplash(res.user);
+    var hasBootstrap = Array.isArray(res.kelasList) && Array.isArray(res.babList);
+    if (hasBootstrap) {
+      APP.kelasList = res.kelasList;
+      APP.babList = res.babList;
+      APP.schoolMeta = res.schoolMeta || {};
+      APP._initialDashboard = res.dashboard || null;
+      renderRoleShell();
+      if (isFreshLogin) showToast(t('toast_welcome', { name: res.user.nama }), 'success');
+      return;
+    }
 
     Promise.all([
       gasCall('getKelasList', {}, { silent: true }),
@@ -586,21 +632,32 @@
       APP.kelasList = lists[0] || [];
       APP.babList = lists[1] || [];
       APP.schoolMeta = lists[2] || {};
+      APP._initialDashboard = null;
       renderRoleShell();
-      if (withSplash) showToast(t('toast_welcome', { name: res.user.nama }), 'success');
+      if (isFreshLogin) showToast(t('toast_welcome', { name: res.user.nama }), 'success');
     });
   }
 
   function handleLogout() {
+    showConfirmModal(t('cfm_logout_t'), t('cfm_logout_m'), t('cfm_logout_ok'), function () {
+      performLogout();
+    }, true);
+  }
+
+  function performLogout() {
     stopSpeech();
     clearExamTimer();
     APP.examFocus = false;
+    closeModal();
     gasCall('logout', {}, { silent: true }).catch(function () {});
     APP.token = '';
     APP.user = null;
     APP.permissions = null;
     APP.examState = null;
+    APP._initialDashboard = null;
     sessionStorage.removeItem('mathsmart_token');
+    var pwdEl = document.getElementById('loginPassword');
+    if (pwdEl) pwdEl.value = '';
     showLoginScreen();
     showToast(t('toast_logged_out'), 'info');
   }
@@ -678,11 +735,13 @@
     ev.preventDefault();
     var oldPassword = document.getElementById('cpOld').value;
     var newPassword = document.getElementById('cpNew').value;
-    gasCall('changePassword', { oldPassword: oldPassword, newPassword: newPassword }).then(function (r) {
-      showToast(tErr(r.message), 'success');
-      document.getElementById('cpOld').value = '';
-      document.getElementById('cpNew').value = '';
-    });
+    showConfirmModal(t('cfm_pwd_t'), t('cfm_pwd_m'), t('cfm_edit_ok'), function () {
+      gasCall('changePassword', { oldPassword: oldPassword, newPassword: newPassword }).then(function (r) {
+        showToast(tErr(r.message), 'success');
+        document.getElementById('cpOld').value = '';
+        document.getElementById('cpNew').value = '';
+      });
+    }, false);
     return false;
   }
 
@@ -732,8 +791,17 @@
   }
 
   function loadSiswaDashboard() {
+    if (APP._initialDashboard && APP.user && APP.user.role === 'siswa') {
+      var preloaded = APP._initialDashboard;
+      APP._initialDashboard = null;
+      renderSiswaDashboardData(preloaded);
+      return;
+    }
     document.getElementById('siswaMain').innerHTML = renderSkeletonHtml(4);
-    gasCall('siswa.getDashboard', {}, { silent: true }).then(function (d) {
+    gasCall('siswa.getDashboard', {}, { silent: true }).then(renderSiswaDashboardData);
+  }
+
+  function renderSiswaDashboardData(d) {
       APP.user = d.user;
       updateSiswaHeader();
       var html = '';
@@ -805,7 +873,6 @@
       }
 
       document.getElementById('siswaMain').innerHTML = html;
-    });
   }
 
   // === Forum Diskusi Kelas (Siswa, Guru, Admin) ===
@@ -930,11 +997,13 @@
     var babNo = Number(document.getElementById('frmNewBab').value || 0);
     var judul = document.getElementById('frmNewJudul').value;
     var isi = document.getElementById('frmNewIsi').value;
-    gasCall('forum.create', { bab_no: babNo, judul: judul, isi: isi }).then(function () {
-      closeModal();
-      showToast(t('forum_toast_topic'), 'success');
-      refreshForumCache();
-    });
+    showConfirmModal(t('cfm_forum_topic_t'), t('cfm_forum_topic_m'), t('cfm_add_ok'), function () {
+      gasCall('forum.create', { bab_no: babNo, judul: judul, isi: isi }).then(function () {
+        closeModal();
+        showToast(t('forum_toast_topic'), 'success');
+        refreshForumCache();
+      });
+    }, false);
   }
 
   function openForumThreadModal(threadId) {
@@ -975,10 +1044,12 @@
 
   function sendForumReply(threadId) {
     var isi = document.getElementById('frmReplyIsi').value;
-    gasCall('forum.create', { parent_id: threadId, isi: isi }).then(function () {
-      showToast(t('forum_toast_reply'), 'success');
-      refreshForumCache(threadId);
-    });
+    showConfirmModal(t('cfm_forum_reply_t'), t('cfm_forum_reply_m'), t('cfm_add_ok'), function () {
+      gasCall('forum.create', { parent_id: threadId, isi: isi }).then(function () {
+        showToast(t('forum_toast_reply'), 'success');
+        refreshForumCache(threadId);
+      });
+    }, false);
   }
 
   function deleteForumPostUi(postId, parentThreadId) {
@@ -1139,14 +1210,17 @@
   function submitSiswaTugas(tugasId, allowFile) {
     var jawaban = document.getElementById('tgsJwb_' + tugasId).value;
     var linkEl = allowFile ? document.getElementById('tgsLink_' + tugasId) : null;
-    gasCall('siswa.submitTugas', {
-      tugas_id: tugasId,
-      jawaban: jawaban,
-      link_file: linkEl ? linkEl.value : ''
-    }).then(function () {
-      showToast(t('s_toast_task_sent'), 'success');
-      loadSiswaTugas();
-    });
+    var linkVal = linkEl ? linkEl.value : '';
+    showConfirmModal(t('cfm_submit_task_t'), t('cfm_submit_task_m'), t('cfm_add_ok'), function () {
+      gasCall('siswa.submitTugas', {
+        tugas_id: tugasId,
+        jawaban: jawaban,
+        link_file: linkVal
+      }).then(function () {
+        showToast(t('s_toast_task_sent'), 'success');
+        loadSiswaTugas();
+      });
+    }, false);
   }
 
   function renderSiswaAssessmentCards(list, emptyText) {
@@ -1694,8 +1768,17 @@
   }
 
   function loadStaffDashboard() {
+    if (APP._initialDashboard && APP.user && APP.user.role !== 'siswa') {
+      var preloaded = APP._initialDashboard;
+      APP._initialDashboard = null;
+      renderStaffDashboardData(preloaded);
+      return;
+    }
     document.getElementById('staffMain').innerHTML = renderSkeletonHtml(3);
-    gasCall('guru.getDashboard', {}, { silent: true }).then(function (d) {
+    gasCall('guru.getDashboard', {}, { silent: true }).then(renderStaffDashboardData);
+  }
+
+  function renderStaffDashboardData(d) {
       var s = d.summary;
       var perms = APP.permissions || {};
       var scopeText = APP.user.role === 'admin'
@@ -1731,7 +1814,6 @@
       html += '<div id="forumCardContainer" class="mt-2">' + renderForumCardInner() + '</div>';
 
       document.getElementById('staffMain').innerHTML = html;
-    });
   }
 
   // === Profil Pengembang (Biografi + Foto) di Dashboard Guru/Admin ===
@@ -1824,20 +1906,23 @@
   }
 
   function saveDeveloperProfile() {
-    gasCall('guru.saveDevProfile', {
+    var payload = {
       nama: document.getElementById('devNama').value,
       peran: document.getElementById('devPeran').value,
       instansi: document.getElementById('devInstansi').value,
       email: document.getElementById('devEmail').value,
       foto_url: document.getElementById('devFotoUrl').value,
       biografi: document.getElementById('devBio').value
-    }).then(function (updated) {
-      APP._devProfile = updated;
-      closeModal();
-      showToast(t('dev_toast_saved'), 'success');
-      var card = document.getElementById('devProfileCard');
-      if (card) card.outerHTML = renderDeveloperProfileCard(updated);
-      else loadStaffDashboard();
+    };
+    confirmAddOrEdit(true, function () {
+      gasCall('guru.saveDevProfile', payload).then(function (updated) {
+        APP._devProfile = updated;
+        closeModal();
+        showToast(t('dev_toast_saved'), 'success');
+        var card = document.getElementById('devProfileCard');
+        if (card) card.outerHTML = renderDeveloperProfileCard(updated);
+        else loadStaffDashboard();
+      });
     });
   }
 
@@ -1890,10 +1975,12 @@
     document.querySelectorAll('.bab-id-inp').forEach(function (inp) {
       identitas[inp.getAttribute('data-key')] = inp.value;
     });
-    gasCall('guru.updateBabIdentitas', { bab_no: babNo, identitas: identitas }).then(function () {
-      showToast(t('toast_id_saved'), 'success');
-      closeModal();
-      gasCall('getBabList', {}, { silent: true }).then(function (b) { APP.babList = b; });
+    confirmAddOrEdit(true, function () {
+      gasCall('guru.updateBabIdentitas', { bab_no: babNo, identitas: identitas }).then(function () {
+        showToast(t('toast_id_saved'), 'success');
+        closeModal();
+        gasCall('getBabList', {}, { silent: true }).then(function (b) { APP.babList = b; });
+      });
     });
   }
 
@@ -2008,7 +2095,7 @@
   }
 
   function saveGuruMateri(id) {
-    gasCall('guru.saveMateri', {
+    var payload = {
       id: id || undefined,
       bab_no: Number(document.getElementById('matBab').value),
       kelas_id: document.getElementById('matKelas').value,
@@ -2020,10 +2107,13 @@
       pdf_url: document.getElementById('matPdf').value,
       video_url: document.getElementById('matYt').value,
       status: document.getElementById('matStatus').value
-    }).then(function () {
-      showToast(t('toast_materi_saved'), 'success');
-      closeModal();
-      loadGuruMateri(APP.activeStaffParam);
+    };
+    confirmAddOrEdit(Boolean(id), function () {
+      gasCall('guru.saveMateri', payload).then(function () {
+        showToast(t('toast_materi_saved'), 'success');
+        closeModal();
+        loadGuruMateri(APP.activeStaffParam);
+      });
     });
   }
 
@@ -2083,7 +2173,7 @@
   }
 
   function saveGuruTugas(id) {
-    gasCall('guru.saveTugas', {
+    var payload = {
       id: id || undefined,
       kelas_id: document.getElementById('tgKelas').value,
       bab_no: Number(document.getElementById('tgBab').value),
@@ -2093,10 +2183,13 @@
       skor_maks: Number(document.getElementById('tgMaks').value),
       izinkan_file: document.getElementById('tgFile').checked,
       status: document.getElementById('tgStatus').value
-    }).then(function () {
-      showToast(t('toast_task_saved'), 'success');
-      closeModal();
-      loadGuruTugas();
+    };
+    confirmAddOrEdit(Boolean(id), function () {
+      gasCall('guru.saveTugas', payload).then(function () {
+        showToast(t('toast_task_saved'), 'success');
+        closeModal();
+        loadGuruTugas();
+      });
     });
   }
 
@@ -2135,14 +2228,17 @@
   }
 
   function saveTugasGrade(subId, tugasId) {
-    gasCall('guru.gradePengumpulan', {
+    var payload = {
       pengumpulan_id: subId,
       nilai: Number(document.getElementById('grVal_' + subId).value),
       komentar: document.getElementById('grKom_' + subId).value
-    }).then(function () {
-      showToast(t('toast_task_graded'), 'success');
-      openTugasSubmissions(tugasId);
-    });
+    };
+    showConfirmModal(t('cfm_grade_t'), t('cfm_grade_m'), t('cfm_edit_ok'), function () {
+      gasCall('guru.gradePengumpulan', payload).then(function () {
+        showToast(t('toast_task_graded'), 'success');
+        openTugasSubmissions(tugasId);
+      });
+    }, false);
   }
 
   // --- Guru: Latihan Soal (25 Soal/Bab) & Ujian (Hanya UTS & UAS) ---
@@ -2203,10 +2299,12 @@
   }
 
   function duplicateGuruUjian(ujianId) {
-    gasCall('guru.duplicateUjian', { ujianId: ujianId }).then(function () {
-      showToast(t('toast_exam_duplicated'), 'success');
-      renderGuruUjianList();
-    });
+    showConfirmModal(t('cfm_dup_exam_t'), t('cfm_dup_exam_m'), t('cfm_add_ok'), function () {
+      gasCall('guru.duplicateUjian', { ujianId: ujianId }).then(function () {
+        showToast(t('toast_exam_duplicated'), 'success');
+        renderGuruUjianList();
+      });
+    }, false);
   }
 
   function openUjianEditor(ujianId, mode) {
@@ -2296,7 +2394,7 @@
 
   function saveGuruUjian(id) {
     var soalIds = Array.from(document.querySelectorAll('.uj-soal-cb:checked')).map(function (cb) { return cb.value; });
-    gasCall('guru.saveUjian', {
+    var payload = {
       id: id || undefined,
       kategori: document.getElementById('ujKat').value,
       bab_no: document.getElementById('ujBab').value,
@@ -2309,9 +2407,12 @@
       tampilkan_pembahasan: document.getElementById('ujBahasan').checked,
       status: document.getElementById('ujStatus').value,
       soalIds: soalIds
-    }).then(function () {
-      showToast(t('toast_exam_saved'), 'success');
-      renderGuruUjianList();
+    };
+    confirmAddOrEdit(Boolean(id), function () {
+      gasCall('guru.saveUjian', payload).then(function () {
+        showToast(t('toast_exam_saved'), 'success');
+        renderGuruUjianList();
+      });
     });
   }
 
@@ -2431,7 +2532,7 @@
   }
 
   function saveGuruSoal(id) {
-    gasCall('guru.saveSoal', {
+    var payload = {
       id: id || undefined,
       bab_no: Number(document.getElementById('soBab').value),
       jenis: document.getElementById('soJenis').value,
@@ -2449,10 +2550,13 @@
       gambar_d: document.getElementById('soGmb_d').value,
       kunci: document.getElementById('soKunci').value,
       pembahasan: document.getElementById('soBahasan').value
-    }).then(function () {
-      showToast(t('toast_q_saved'), 'success');
-      closeModal();
-      renderGuruBankSoal();
+    };
+    confirmAddOrEdit(Boolean(id), function () {
+      gasCall('guru.saveSoal', payload).then(function () {
+        showToast(t('toast_q_saved'), 'success');
+        closeModal();
+        renderGuruBankSoal();
+      });
     });
   }
 
@@ -2545,10 +2649,12 @@
         komentar_guru: kom ? kom.value : ''
       });
     });
-    gasCall('guru.saveManualGrades', { percobaan_id: percobaanId, grades: grades }).then(function (r) {
-      showToast(t('toast_corr_saved', { nilai: r.percobaan.nilai_akhir }), 'success');
-      loadGuruKoreksi(nextPercobaanId || null);
-    });
+    showConfirmModal(t('cfm_grade_t'), t('cfm_grade_m'), t('cfm_edit_ok'), function () {
+      gasCall('guru.saveManualGrades', { percobaan_id: percobaanId, grades: grades }).then(function (r) {
+        showToast(t('toast_corr_saved', { nilai: r.percobaan.nilai_akhir }), 'success');
+        loadGuruKoreksi(nextPercobaanId || null);
+      });
+    }, false);
   }
 
   // --- Guru: Rekap Nilai, Kop Cetak Resmi & Pemantauan ---
@@ -2679,10 +2785,19 @@
   }
 
   function manageSiswaKelas(kelasId, siswaId, op) {
-    gasCall('guru.manageSiswaKelas', { kelas_id: kelasId, siswa_id: siswaId, op: op }).then(function () {
-      showToast(t('toast_class_members_upd'), 'success');
-      loadGuruSiswaKelas(kelasId);
-    });
+    var isRem = op === 'remove';
+    showConfirmModal(
+      isRem ? t('cfm_member_rem_t') : t('cfm_member_add_t'),
+      isRem ? t('cfm_member_rem_m') : t('cfm_member_add_m'),
+      isRem ? t('btn_remove') : t('cfm_add_ok'),
+      function () {
+        gasCall('guru.manageSiswaKelas', { kelas_id: kelasId, siswa_id: siswaId, op: op }).then(function () {
+          showToast(t('toast_class_members_upd'), 'success');
+          loadGuruSiswaKelas(kelasId);
+        });
+      },
+      isRem
+    );
   }
 
   function loadGuruPengumuman() {
@@ -2715,23 +2830,28 @@
   }
 
   function saveAnnouncement() {
-    gasCall('guru.savePengumuman', {
+    var payload = {
       kelas_id: document.getElementById('annKelas').value,
       judul: document.getElementById('annJudul').value,
       isi: document.getElementById('annIsi').value,
       penting: document.getElementById('annPenting').checked
-    }).then(function () {
-      showToast(t('toast_ann_published'), 'success');
-      closeModal();
-      loadGuruPengumuman();
+    };
+    confirmAddOrEdit(false, function () {
+      gasCall('guru.savePengumuman', payload).then(function () {
+        showToast(t('toast_ann_published'), 'success');
+        closeModal();
+        loadGuruPengumuman();
+      });
     });
   }
 
   function deleteAnnouncement(id) {
-    gasCall('guru.deletePengumuman', { id: id }).then(function () {
-      showToast(t('toast_ann_deleted'), 'info');
-      loadGuruPengumuman();
-    });
+    showConfirmModal(t('cfm_del_ann_t'), t('cfm_del_ann_m'), t('btn_delete'), function () {
+      gasCall('guru.deletePengumuman', { id: id }).then(function () {
+        showToast(t('toast_ann_deleted'), 'info');
+        loadGuruPengumuman();
+      });
+    }, true);
   }
 
   // =========================================================================
@@ -2807,7 +2927,7 @@
   }
 
   function saveAdminUser(id) {
-    gasCall('admin.saveUser', {
+    var payload = {
       id: id || undefined,
       username: document.getElementById('usName').value,
       nama: document.getElementById('usNama').value,
@@ -2815,10 +2935,13 @@
       kelas_id: document.getElementById('usKelas').value,
       password: document.getElementById('usPwd').value,
       aktif: document.getElementById('usAktif').checked
-    }).then(function () {
-      showToast(t('toast_user_saved'), 'success');
-      closeModal();
-      loadAdminAkun();
+    };
+    confirmAddOrEdit(Boolean(id), function () {
+      gasCall('admin.saveUser', payload).then(function () {
+        showToast(t('toast_user_saved'), 'success');
+        closeModal();
+        loadAdminAkun();
+      });
     });
   }
 
@@ -2831,10 +2954,13 @@
   }
 
   function doResetPwd(uid) {
-    gasCall('admin.resetPassword', { userId: uid, newPassword: document.getElementById('rstPwd').value }).then(function (r) {
-      showToast(tErr(r.message), 'success');
-      closeModal();
-    });
+    var newPassword = document.getElementById('rstPwd').value;
+    showConfirmModal(t('cfm_reset_pwd_t'), t('cfm_reset_pwd_m'), t('btn_reset'), function () {
+      gasCall('admin.resetPassword', { userId: uid, newPassword: newPassword }).then(function (r) {
+        showToast(tErr(r.message), 'success');
+        closeModal();
+      });
+    }, true);
   }
 
   function openCsvImportModal() {
@@ -2847,14 +2973,18 @@
   }
 
   function runCsvImport() {
-    gasCall('admin.importUsersCsv', {
-      csvText: document.getElementById('csvTxt').value,
-      defaultKelasId: APP.kelasList[0] ? APP.kelasList[0].id : 'KLS-3A'
-    }).then(function (r) {
-      showToast(t('toast_csv_done', { created: r.created, skipped: r.skipped.length }), 'success');
-      closeModal();
-      loadAdminAkun();
-    });
+    var csvText = document.getElementById('csvTxt').value;
+    var defaultKelasId = APP.kelasList[0] ? APP.kelasList[0].id : 'KLS-3A';
+    showConfirmModal(t('cfm_import_csv_t'), t('cfm_import_csv_m'), t('cfm_add_ok'), function () {
+      gasCall('admin.importUsersCsv', {
+        csvText: csvText,
+        defaultKelasId: defaultKelasId
+      }).then(function (r) {
+        showToast(t('toast_csv_done', { created: r.created, skipped: r.skipped.length }), 'success');
+        closeModal();
+        loadAdminAkun();
+      });
+    }, false);
   }
 
   // --- Admin: Hak Akses 6 Guru (HakGuru) ---
@@ -2898,8 +3028,10 @@
     var babIds = Array.from(card.querySelectorAll('.hg-bab:checked')).map(function (el) { return Number(el.value); });
     var izin = {};
     card.querySelectorAll('.hg-perm').forEach(function (el) { izin[el.value] = el.checked; });
-    gasCall('admin.saveGuruPermission', { guru_id: guruId, kelas_ids: kelasIds, bab_ids: babIds, izin: izin }).then(function (r) {
-      showToast(tErr(r.message), 'success');
+    confirmAddOrEdit(true, function () {
+      gasCall('admin.saveGuruPermission', { guru_id: guruId, kelas_ids: kelasIds, bab_ids: babIds, izin: izin }).then(function (r) {
+        showToast(tErr(r.message), 'success');
+      });
     });
   }
 
@@ -2952,16 +3084,27 @@
   }
 
   function saveAdminKelas(id) {
-    gasCall('admin.saveKelas', { id: id || undefined, nama_kelas: document.getElementById('klNama').value, deskripsi: document.getElementById('klDesc').value }).then(function () {
-      showToast(t('toast_class_saved'), 'success');
-      closeModal();
-      loadAdminKelas();
+    var payload = {
+      id: id || undefined,
+      nama_kelas: document.getElementById('klNama').value,
+      deskripsi: document.getElementById('klDesc').value
+    };
+    confirmAddOrEdit(Boolean(id), function () {
+      gasCall('admin.saveKelas', payload).then(function () {
+        showToast(t('toast_class_saved'), 'success');
+        closeModal();
+        loadAdminKelas();
+      });
     });
   }
 
   function assignSiswaToKelas(siswaId, kelasId) {
-    gasCall('admin.assignKelasMember', { siswa_id: siswaId, kelas_id: kelasId }).then(function () {
-      showToast(t('toast_student_moved'), 'success');
+    showConfirmModal(t('cfm_move_student_t'), t('cfm_move_student_m'), t('cfm_edit_ok'), function () {
+      gasCall('admin.assignKelasMember', { siswa_id: siswaId, kelas_id: kelasId }).then(function () {
+        showToast(t('toast_student_moved'), 'success');
+        loadAdminKelas();
+      });
+    }, false, function () {
       loadAdminKelas();
     });
   }
@@ -3031,16 +3174,20 @@
       cakupan_uas: document.getElementById('cfgUas').value,
       aktif_leaderboard: document.getElementById('cfgLb').checked ? 'true' : 'false'
     };
-    gasCall('admin.saveSettings', { settings: payload }).then(function () {
-      APP.schoolMeta = payload;
-      showToast(t('toast_settings_saved'), 'success');
+    confirmAddOrEdit(true, function () {
+      gasCall('admin.saveSettings', { settings: payload }).then(function () {
+        APP.schoolMeta = payload;
+        showToast(t('toast_settings_saved'), 'success');
+      });
     });
   }
 
   function cleanupExpiredSessions() {
-    gasCall('admin.cleanupSessions', {}).then(function (r) {
-      showToast(t('toast_sesi_cleaned', { n: r.deleted }), 'success');
-    });
+    showConfirmModal(t('cfm_clean_sesi_t'), t('cfm_clean_sesi_m'), t('btn_delete'), function () {
+      gasCall('admin.cleanupSessions', {}).then(function (r) {
+        showToast(t('toast_sesi_cleaned', { n: r.deleted }), 'success');
+      });
+    }, true);
   }
 
   function downloadJsonBackup() {
