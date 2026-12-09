@@ -9,6 +9,7 @@
     permissions: null,
     kelasList: [],
     babList: [],
+    subBabList: [],
     schoolMeta: {},
     activeSiswaView: 'dashboard',
     activeSiswaParam: null,
@@ -22,6 +23,8 @@
     userFilter: { role: '', status: '', q: '' },
     logFilter: { role: '', q: '' },
     forumFilterBab: '',
+    forumFilterMateri: '',
+    _materiForumSubBab: null,
     _forumThreads: [],
     _forumActiveId: null,
     _forumLiveTimer: null,
@@ -776,6 +779,7 @@
     if (hasBootstrap) {
       APP.kelasList = res.kelasList;
       APP.babList = res.babList;
+      APP.subBabList = res.subBabList || [];
       APP.schoolMeta = res.schoolMeta || {};
       APP._initialDashboard = res.dashboard || null;
       renderRoleShell();
@@ -786,11 +790,13 @@
     Promise.all([
       gasCall('getKelasList', {}, { silent: true }),
       gasCall('getBabList', {}, { silent: true }),
-      gasCall('getSchoolMeta', {}, { silent: true }).catch(function () { return {}; })
+      gasCall('getSchoolMeta', {}, { silent: true }).catch(function () { return {}; }),
+      gasCall('forum.subBabs', {}, { silent: true }).catch(function () { return []; })
     ]).then(function (lists) {
       APP.kelasList = lists[0] || [];
       APP.babList = lists[1] || [];
       APP.schoolMeta = lists[2] || {};
+      APP.subBabList = lists[3] || [];
       APP._initialDashboard = null;
       renderRoleShell();
       if (isFreshLogin) showToast(t('toast_welcome', { name: res.user.nama }), 'success');
@@ -1062,8 +1068,10 @@
 
   function isOnLiveForumPage() {
     if (!APP.user) return false;
-    return (APP.user.role === 'siswa' && APP.activeSiswaView === 'forum') ||
-      (APP.user.role !== 'siswa' && APP.activeStaffView === 'forum');
+    if (APP.user.role === 'siswa' && APP.activeSiswaView === 'forum') return true;
+    if (APP.user.role !== 'siswa' && APP.activeStaffView === 'forum') return true;
+    if (APP.user.role !== 'siswa' && APP.activeStaffView === 'materi' && APP._materiForumSubBab && document.getElementById('forumTopicList')) return true;
+    return false;
   }
 
   function startForumLiveSync() {
@@ -1095,24 +1103,46 @@
       });
   }
 
-  function loadSiswaForum(initialThreadId) {
+  function loadSiswaForum(initialParam) {
     stopForumLiveSync();
-    if (initialThreadId) APP._forumActiveId = initialThreadId;
+    APP._materiForumSubBab = null;
+    if (initialParam && typeof initialParam === 'object') {
+      if (initialParam.babNo !== undefined) APP.forumFilterBab = String(initialParam.babNo || '');
+      if (initialParam.materiId !== undefined) APP.forumFilterMateri = String(initialParam.materiId || '');
+      if (initialParam.threadId) APP._forumActiveId = initialParam.threadId;
+    } else if (initialParam) {
+      APP._forumActiveId = initialParam;
+    }
     document.getElementById('siswaMain').innerHTML = renderSkeletonHtml(3);
-    gasCall('forum.list', {}, { silent: true }).then(function (threads) {
-      APP._forumThreads = threads || [];
+    Promise.all([
+      gasCall('forum.list', {}, { silent: true }),
+      (APP.subBabList && APP.subBabList.length) ? Promise.resolve(APP.subBabList) : gasCall('forum.subBabs', {}, { silent: true }).catch(function () { return []; })
+    ]).then(function (arr) {
+      APP._forumThreads = arr[0] || [];
+      APP.subBabList = arr[1] || APP.subBabList || [];
       APP._forumLiveSig = forumThreadsSignature(APP._forumThreads);
       mountLiveForumRoom('siswaMain');
       startForumLiveSync();
     });
   }
 
-  function loadStaffForum(initialThreadId) {
+  function loadStaffForum(initialParam) {
     stopForumLiveSync();
-    if (initialThreadId) APP._forumActiveId = initialThreadId;
+    APP._materiForumSubBab = null;
+    if (initialParam && typeof initialParam === 'object') {
+      if (initialParam.babNo !== undefined) APP.forumFilterBab = String(initialParam.babNo || '');
+      if (initialParam.materiId !== undefined) APP.forumFilterMateri = String(initialParam.materiId || '');
+      if (initialParam.threadId) APP._forumActiveId = initialParam.threadId;
+    } else if (initialParam) {
+      APP._forumActiveId = initialParam;
+    }
     document.getElementById('staffMain').innerHTML = renderSkeletonHtml(3);
-    gasCall('forum.list', {}, { silent: true }).then(function (threads) {
-      APP._forumThreads = threads || [];
+    Promise.all([
+      gasCall('forum.list', {}, { silent: true }),
+      (APP.subBabList && APP.subBabList.length) ? Promise.resolve(APP.subBabList) : gasCall('forum.subBabs', {}, { silent: true }).catch(function () { return []; })
+    ]).then(function (arr) {
+      APP._forumThreads = arr[0] || [];
+      APP.subBabList = arr[1] || APP.subBabList || [];
       APP._forumLiveSig = forumThreadsSignature(APP._forumThreads);
       mountLiveForumRoom('staffMain');
       startForumLiveSync();
@@ -1121,11 +1151,45 @@
 
   function getFilteredForumThreads() {
     var all = APP._forumThreads || [];
+    if (APP.user && APP.user.role !== 'siswa' && APP.activeStaffView === 'materi' && APP._materiForumSubBab) {
+      var targetMid = String(APP._materiForumSubBab.id || '');
+      return all.filter(function (th) { return String(th.materi_id || '') === targetMid; });
+    }
     var fBab = String(APP.forumFilterBab === undefined ? '' : APP.forumFilterBab);
+    var fMat = String(APP.forumFilterMateri || '');
     return all.filter(function (th) {
-      if (fBab === '') return true;
-      return String(Number(th.bab_no || 0)) === fBab;
+      if (fMat && String(th.materi_id || '') !== fMat) return false;
+      if (fBab !== '' && String(Number(th.bab_no || 0)) !== fBab) return false;
+      return true;
     });
+  }
+
+  function buildSubBabOptionsHtml(babVal, selectedMateriId, includeAllOption) {
+    var subs = (APP.subBabList || []).filter(function (sb) {
+      if (babVal === '' || babVal === undefined || babVal === null) return true;
+      if (String(babVal) === '0') return false;
+      return Number(sb.bab_no) === Number(babVal);
+    });
+    var html = '<option value="">' + esc(includeAllOption ? t('forum_all_subbabs') : ('— ' + t('forum_general') + ' —')) + '</option>';
+    subs.forEach(function (sb) {
+      var lbl = t('bab_n', { n: sb.bab_no }) + ' • ' + sb.judul;
+      html += '<option value="' + esc(sb.id) + '" ' + (String(selectedMateriId || '') === String(sb.id) ? 'selected' : '') + '>' + esc(lbl) + '</option>';
+    });
+    return html;
+  }
+
+  function setForumSubBabFilter(materiId) {
+    APP.forumFilterMateri = String(materiId || '');
+    if (APP.forumFilterMateri) {
+      var found = (APP.subBabList || []).find(function (s) { return s.id === APP.forumFilterMateri; });
+      if (found) {
+        APP.forumFilterBab = String(found.bab_no);
+        document.querySelectorAll('#forumFilterBar button').forEach(function (b) {
+          b.classList.toggle('btn-outline', b.getAttribute('data-fbab') !== APP.forumFilterBab);
+        });
+      }
+    }
+    updateLiveForumPanels(true, 0);
   }
 
   function ensureActiveForumThread(filtered) {
@@ -1167,10 +1231,13 @@
               '<button type="button" class="btn btn-sm" onclick="openNewForumTopicModal()">' + esc(t('forum_new_btn')) + '</button>' +
             '</div>' +
           '</div>' +
-          '<div class="flex flex-wrap gap-1 mt-1" id="forumFilterBar">' +
+          '<div class="flex flex-wrap items-center gap-1 mt-1" id="forumFilterBar">' +
             filterBtns.map(function (fb) {
               return '<button type="button" class="btn btn-sm ' + (fBab === fb.v ? '' : 'btn-outline') + '" data-fbab="' + fb.v + '" onclick="setForumBabFilter(\'' + fb.v + '\')">' + esc(fb.label) + '</button>';
             }).join('') +
+            '<select id="forumSubBabSelect" class="form-control" style="width:auto;max-width:300px;padding:7px 12px;font-size:0.85rem;" onchange="setForumSubBabFilter(this.value)">' +
+              buildSubBabOptionsHtml(fBab, APP.forumFilterMateri, true) +
+            '</select>' +
           '</div>' +
         '</div>' +
         '<div class="forum-live-grid">' +
@@ -1219,7 +1286,8 @@
       if (snip.length > 72) snip = snip.slice(0, 72) + '...';
       return '<div class="forum-topic-item ' + (isAct ? 'active' : '') + '" onclick="selectForumTopic(\'' + esc(th.id) + '\')">' +
         '<div class="flex justify-between items-center gap-1 mb-1">' +
-          '<span class="pill small">' + esc(forumBabLabel(th.bab_no)) + '</span>' +
+          '<div class="flex flex-wrap gap-1"><span class="pill small">' + esc(forumBabLabel(th.bab_no)) + '</span>' +
+          (th.materi_judul ? '<span class="pill small pill-purple" style="max-width:170px;overflow:hidden;text-overflow:ellipsis;">' + esc(th.materi_judul) + '</span>' : '') + '</div>' +
           '<span class="pill small pill-muted">' + esc(t('forum_replies_count', { n: th.jumlah_balasan || 0 })) + '</span>' +
         '</div>' +
         '<div style="font-weight:800;font-size:0.94em;margin-bottom:3px;line-height:1.3;">' + esc(th.judul) + '</div>' +
@@ -1238,6 +1306,7 @@
       '<div style="flex:1;min-width:200px;">' +
         '<div class="flex items-center flex-wrap gap-1 mb-1">' +
           '<span class="pill small">' + esc(forumBabLabel(active.bab_no)) + '</span>' +
+          (active.materi_judul ? '<span class="pill small pill-purple">' + esc(active.materi_judul) + '</span>' : '') +
           roleBadgeHtml(active.penulis_role) +
           '<span class="small muted">' + esc(active.penulis_nama) + ' • ' + esc(formatDateShort(active.dibuat_pada)) + '</span>' +
         '</div>' +
@@ -1380,11 +1449,14 @@
 
   function setForumBabFilter(babVal) {
     APP.forumFilterBab = String(babVal || '');
+    APP.forumFilterMateri = '';
     if (isOnLiveForumPage()) {
       document.querySelectorAll('#forumFilterBar button').forEach(function (b) {
         var active = b.getAttribute('data-fbab') === APP.forumFilterBab;
         b.classList.toggle('btn-outline', !active);
       });
+      var sel = document.getElementById('forumSubBabSelect');
+      if (sel) sel.innerHTML = buildSubBabOptionsHtml(APP.forumFilterBab, '', true);
       updateLiveForumPanels(true, 0);
       return;
     }
@@ -1406,15 +1478,26 @@
     });
   }
 
-  function openNewForumTopicModal() {
-    var babOpts = '<option value="0">' + esc(t('forum_general')) + '</option>';
+  function openNewForumTopicModal(presetMateriId, presetBabNo) {
+    var lockedSub = (!presetMateriId && APP.user && APP.user.role !== 'siswa' && APP.activeStaffView === 'materi' && APP._materiForumSubBab)
+      ? APP._materiForumSubBab
+      : null;
+    var initMateri = presetMateriId || (lockedSub ? lockedSub.id : (APP.forumFilterMateri || ''));
+    var initBab = (presetBabNo !== undefined && presetBabNo !== null)
+      ? String(presetBabNo)
+      : (lockedSub ? String(lockedSub.bab_no) : String(APP.forumFilterBab || '0'));
+
+    var babOpts = '<option value="0" ' + (initBab === '0' || initBab === '' ? 'selected' : '') + '>' + esc(t('forum_general')) + '</option>';
     for (var b = 1; b <= 5; b++) {
       var bObj = (APP.babList || []).find(function (x) { return Number(x.no) === b; });
-      babOpts += '<option value="' + b + '" ' + (String(APP.forumFilterBab) === String(b) ? 'selected' : '') + '>' + esc(t('bab_n', { n: b })) + (bObj ? ' — ' + esc(babTitle(b, bObj.judul)) : '') + '</option>';
+      babOpts += '<option value="' + b + '" ' + (initBab === String(b) ? 'selected' : '') + '>' + esc(t('bab_n', { n: b })) + (bObj ? ' — ' + esc(babTitle(b, bObj.judul)) : '') + '</option>';
     }
     openModal(
       '<div class="modal-head"><h3 style="display:flex;align-items:center;gap:8px;"><svg width="20" height="20"><use href="#ic-chat"></use></svg> ' + esc(t('forum_new_btn').replace('+ ', '')) + '</h3></div>' +
-      '<div class="form-group"><label class="form-label">' + esc(t('forum_topic_bab_lbl')) + '</label><select id="frmNewBab" class="form-control">' + babOpts + '</select></div>' +
+      '<div class="grid grid-2">' +
+        '<div class="form-group"><label class="form-label">' + esc(t('forum_topic_bab_lbl')) + '</label><select id="frmNewBab" class="form-control" onchange="syncNewForumSubBabOpts()">' + babOpts + '</select></div>' +
+        '<div class="form-group"><label class="form-label">' + esc(t('forum_subbab_lbl')) + '</label><select id="frmNewMateri" class="form-control">' + buildSubBabOptionsHtml(initBab === '0' ? '' : initBab, initMateri, false) + '</select></div>' +
+      '</div>' +
       '<div class="form-group"><label class="form-label">' + esc(t('forum_topic_title_lbl')) + '</label><input id="frmNewJudul" class="form-control" maxlength="140" placeholder="' + esc(t('forum_topic_title_ph')) + '"/></div>' +
       '<div class="form-group"><label class="form-label">' + esc(t('forum_topic_body_lbl')) + '</label><textarea id="frmNewIsi" class="form-control" rows="4" maxlength="2000" placeholder="' + esc(t('forum_topic_body_ph')) + '"></textarea></div>' +
       '<div class="modal-foot"><button class="btn btn-outline" onclick="closeModal()">' + esc(t('btn_cancel')) + '</button>' +
@@ -1422,12 +1505,20 @@
     );
   }
 
+  function syncNewForumSubBabOpts() {
+    var babSel = document.getElementById('frmNewBab');
+    var matSel = document.getElementById('frmNewMateri');
+    if (!babSel || !matSel) return;
+    matSel.innerHTML = buildSubBabOptionsHtml(babSel.value === '0' ? '0' : babSel.value, '', false);
+  }
+
   function submitNewForumTopic() {
     var babNo = Number(document.getElementById('frmNewBab').value || 0);
+    var materiId = document.getElementById('frmNewMateri') ? document.getElementById('frmNewMateri').value : '';
     var judul = document.getElementById('frmNewJudul').value;
     var isi = document.getElementById('frmNewIsi').value;
     showConfirmModal(t('cfm_forum_topic_t'), t('cfm_forum_topic_m'), t('cfm_add_ok'), function () {
-      gasCall('forum.create', { bab_no: babNo, judul: judul, isi: isi }).then(function (created) {
+      gasCall('forum.create', { bab_no: babNo, materi_id: materiId, judul: judul, isi: isi }).then(function (created) {
         closeModal();
         showToast(t('forum_toast_topic'), 'success');
         if (created && created.id) APP._forumActiveId = created.id;
@@ -1518,7 +1609,10 @@
       APP._currentSpeakHtml = m.judul + '. ' + (m.isi_html || '');
       var html = '<div class="flex justify-between items-center flex-wrap gap-1 mb-2">' +
         '<button class="btn btn-outline btn-sm" onclick="openSiswaView(\'materi\',' + Number(m.bab_no) + ')">' + esc(t('s_back_bab', { n: Number(m.bab_no) })) + '</button>' +
-        '<button id="btnTtsToggle" class="btn btn-outline btn-sm" onclick="toggleSpeakText(APP._currentSpeakHtml)">' + esc(t('btn_listen')) + '</button>' +
+        '<div class="flex flex-wrap gap-1">' +
+          '<button class="btn btn-sm" onclick="openSiswaView(\'forum\',{babNo:' + Number(m.bab_no) + ',materiId:\'' + esc(m.id) + '\'})"><svg width="16" height="16"><use href="#ic-chat"></use></svg> ' + esc(t('forum_subbab_open_siswa')) + '</button>' +
+          '<button id="btnTtsToggle" class="btn btn-outline btn-sm" onclick="toggleSpeakText(APP._currentSpeakHtml)">' + esc(t('btn_listen')) + '</button>' +
+        '</div>' +
       '</div>';
 
       html += '<div class="card">';
@@ -2141,6 +2235,7 @@
 
   function openStaffView(view, param) {
     if (view !== 'forum') stopForumLiveSync();
+    if (view !== 'materi') APP._materiForumSubBab = null;
     APP.activeStaffView = view;
     APP.activeStaffParam = param;
     destroyCharts();
@@ -2403,10 +2498,27 @@
     return '<span class="pill small pill-muted">' + esc(label) + '</span>';
   }
 
-  // --- Guru: Materi, Editor Visual & Identitas Bab ---
+  // --- Guru: Materi, Editor Visual, Identitas Bab & Forum Diskusi per Sub-Bab ---
   function loadGuruMateri(babFilter) {
     APP.activeStaffParam = babFilter || null;
-    gasCall('guru.getMateri', { babNo: babFilter || null }).then(function (list) {
+    stopForumLiveSync();
+    APP._materiForumSubBab = null;
+    Promise.all([
+      gasCall('guru.getMateri', { babNo: babFilter || null }),
+      gasCall('forum.list', {}, { silent: true }).catch(function () { return []; })
+    ]).then(function (res) {
+      var list = res[0] || [];
+      var threads = res[1] || [];
+      APP._forumThreads = threads;
+      APP._forumLiveSig = forumThreadsSignature(threads);
+
+      var countByMateri = {};
+      threads.forEach(function (th) {
+        var mid = String(th.materi_id || '');
+        if (!mid) return;
+        countByMateri[mid] = (countByMateri[mid] || 0) + 1;
+      });
+
       var allowedBabs = APP.user.role === 'admin' ? [1, 2, 3, 4, 5] : (APP.permissions.bab_ids || []);
       var html = '<div class="page-toolbar-card">' +
         '<div class="flex flex-wrap gap-1">' +
@@ -2425,18 +2537,72 @@
       list.forEach(function (m) {
         var isPub = m.status === 'terbit';
         var stLbl = isPub ? t('opt_published') : t('opt_draft');
+        var dCount = countByMateri[m.id] || 0;
         html += '<tr>' +
           '<td><span class="pill small">' + esc(t('bab_n', { n: m.bab_no })) + '</span></td>' +
           '<td><span class="order-badge">' + m.urutan + '</span></td>' +
           '<td><strong>' + esc(m.judul) + '</strong>' + (m.deskripsi ? '<div class="small muted">' + esc(String(m.deskripsi).slice(0, 90)) + '</div>' : '') + '</td>' +
           '<td>' + kelasBadgeHtml(m.kelas_id) + '</td>' +
           '<td><span class="pill small ' + (isPub ? 'pill-success' : 'pill-warn') + '">' + esc(stLbl) + '</span></td>' +
-          '<td><div class="table-actions"><button class="btn btn-sm btn-outline" onclick=\'openMateriFormModal(' + JSON.stringify(m).replace(/'/g, '&#39;') + ')\'>' + esc(t('btn_edit')) + '</button>' +
-          '<button class="btn btn-sm btn-danger" onclick="deleteGuruMateri(\'' + esc(m.id) + '\')">' + esc(t('btn_delete')) + '</button></div></td></tr>';
+          '<td><div class="table-actions">' +
+            '<button class="btn btn-sm ' + (dCount > 0 ? 'btn-success' : 'btn-outline') + '" onclick=\'openMateriSubBabForum(' + JSON.stringify({ id: m.id, bab_no: m.bab_no, judul: m.judul }).replace(/'/g, '&#39;') + ')\'><svg width="14" height="14"><use href="#ic-chat"></use></svg> ' + esc(t('forum_subbab_btn', { n: dCount })) + '</button>' +
+            '<button class="btn btn-sm btn-outline" onclick=\'openMateriFormModal(' + JSON.stringify(m).replace(/'/g, '&#39;') + ')\'>' + esc(t('btn_edit')) + '</button>' +
+            '<button class="btn btn-sm btn-danger" onclick="deleteGuruMateri(\'' + esc(m.id) + '\')">' + esc(t('btn_delete')) + '</button>' +
+          '</div></td></tr>';
       });
       html += '</tbody></table></div></div>';
+      html += '<div id="materiSubBabForumSlot" class="mt-2"></div>';
       document.getElementById('staffMain').innerHTML = html;
     });
+  }
+
+  function openMateriSubBabForum(subBab) {
+    APP._materiForumSubBab = subBab;
+    APP._forumActiveId = null;
+    var slot = document.getElementById('materiSubBabForumSlot');
+    if (!slot) return;
+    slot.innerHTML =
+      '<div class="card mb-2" style="border-top:4px solid var(--purple);">' +
+        '<div class="flex justify-between items-center flex-wrap gap-1 mb-2">' +
+          '<div>' +
+            '<div class="flex items-center flex-wrap gap-1">' +
+              '<span class="pill small">' + esc(t('bab_n', { n: subBab.bab_no })) + '</span>' +
+              '<span class="forum-live-pill"><span class="forum-live-dot"></span>' + esc(t('forum_live_badge')) + '</span>' +
+            '</div>' +
+            '<h3 style="margin:6px 0 0;">' + esc(t('forum_subbab_title', { judul: subBab.judul })) + '</h3>' +
+          '</div>' +
+          '<div class="flex flex-wrap items-center gap-1">' +
+            '<button type="button" class="btn btn-sm btn-outline" onclick="pollForumLiveOnce(true)">' + esc(t('forum_refresh_btn')) + '</button>' +
+            '<button type="button" class="btn btn-sm" onclick="openNewForumTopicModal(\'' + esc(subBab.id) + '\',' + Number(subBab.bab_no) + ')">' + esc(t('forum_new_btn')) + '</button>' +
+            '<button type="button" class="btn btn-sm btn-outline" onclick="closeMateriSubBabForum()">' + esc(t('btn_close')) + '</button>' +
+          '</div>' +
+        '</div>' +
+        '<div class="forum-live-grid">' +
+          '<div class="forum-list-pane">' +
+            '<div class="small muted" style="font-weight:800;padding:0 4px;" id="forumTopicCount"></div>' +
+            '<div class="forum-topic-scroll" id="forumTopicList"></div>' +
+          '</div>' +
+          '<div class="forum-chat-pane">' +
+            '<div class="forum-chat-header" id="forumChatHeader"></div>' +
+            '<div class="forum-chat-messages" id="forumChatMessages"></div>' +
+            '<div class="chat-composer" id="forumChatComposer">' +
+              '<textarea id="forumChatInput" class="form-control" rows="1" maxlength="2000" placeholder="' + esc(t('forum_chat_ph')) + '" onkeydown="handleForumChatKey(event)"></textarea>' +
+              '<button type="button" class="btn" id="btnForumSendChat" onclick="sendLiveForumChat()">' + esc(t('forum_send_reply')) + '</button>' +
+            '</div>' +
+          '</div>' +
+        '</div>' +
+      '</div>';
+
+    updateLiveForumPanels(true, 0);
+    startForumLiveSync();
+    slot.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+
+  function closeMateriSubBabForum() {
+    stopForumLiveSync();
+    APP._materiForumSubBab = null;
+    var slot = document.getElementById('materiSubBabForumSlot');
+    if (slot) slot.innerHTML = '';
   }
 
   function openBabIdentitasModal(babNo) {

@@ -26,7 +26,7 @@ var SCHEMA_SHEETS = {
 };
 
 var EXTRA_SHEET_HEADERS = {
-  Diskusi: ['id', 'dibuat_pada', 'diubah_pada', 'kelas_id', 'bab_no', 'penulis_id', 'penulis_nama', 'penulis_role', 'parent_id', 'judul', 'isi']
+  Diskusi: ['id', 'dibuat_pada', 'diubah_pada', 'kelas_id', 'bab_no', 'materi_id', 'materi_judul', 'penulis_id', 'penulis_nama', 'penulis_role', 'parent_id', 'judul', 'isi']
 };
 
 var CACHEABLE_SHEETS = {
@@ -183,13 +183,35 @@ function serializeRowByHeaders(headers, obj) {
   });
 }
 
+function ensureSheetHeaders(sh, expectedHeaders) {
+  var lastCol = Math.max(1, sh.getLastColumn());
+  var actual = sh.getRange(1, 1, 1, lastCol).getValues()[0];
+  if (!actual[0]) {
+    if (expectedHeaders && expectedHeaders.length) {
+      sh.getRange(1, 1, 1, expectedHeaders.length).setValues([expectedHeaders]);
+      return expectedHeaders.slice();
+    }
+    return actual;
+  }
+  if (expectedHeaders && expectedHeaders.length) {
+    var missing = [];
+    for (var i = 0; i < expectedHeaders.length; i++) {
+      if (actual.indexOf(expectedHeaders[i]) < 0) missing.push(expectedHeaders[i]);
+    }
+    if (missing.length) {
+      sh.getRange(1, actual.length + 1, 1, missing.length).setValues([missing]);
+      actual = actual.concat(missing);
+    }
+  }
+  return actual;
+}
+
 function insertRow(sheetName, data, idPrefix) {
   return withScriptLock(function () {
     var ss = getSpreadsheet();
     var headers = SCHEMA_SHEETS[sheetName] || EXTRA_SHEET_HEADERS[sheetName];
     var sh = getOrCreateSheet(ss, sheetName, headers);
-    var actualHeaders = sh.getRange(1, 1, 1, Math.max(1, sh.getLastColumn())).getValues()[0];
-    if (!actualHeaders[0]) actualHeaders = headers;
+    var actualHeaders = ensureSheetHeaders(sh, headers);
 
     var now = nowIso();
     var record = {};
@@ -214,8 +236,7 @@ function insertRowsBatch(sheetName, items, idPrefix) {
     var ss = getSpreadsheet();
     var headers = SCHEMA_SHEETS[sheetName] || EXTRA_SHEET_HEADERS[sheetName];
     var sh = getOrCreateSheet(ss, sheetName, headers);
-    var actualHeaders = sh.getRange(1, 1, 1, Math.max(1, sh.getLastColumn())).getValues()[0];
-    if (!actualHeaders[0]) actualHeaders = headers;
+    var actualHeaders = ensureSheetHeaders(sh, headers);
 
     var now = nowIso();
     var records = [];

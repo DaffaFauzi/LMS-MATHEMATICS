@@ -113,11 +113,15 @@ function setupDatabase() {
 
   // 9. Seed topik awal Forum Diskusi (tanpa menambah jumlah sheet inti)
   if (readSheet('Diskusi', true).length === 0) {
+    var seedMats = readSheet('Materi', true);
+    var firstSub = seedMats.filter(function (m) { return Number(m.bab_no) === 1; })[1] || seedMats[0] || null;
     insertRowsBatch('Diskusi', [
       {
         id: 'DSK-1',
         kelas_id: 'KLS-3A',
         bab_no: 1,
+        materi_id: firstSub ? firstSub.id : '',
+        materi_judul: firstSub ? firstSub.judul : '',
         penulis_id: 'USR-GURU1',
         penulis_nama: 'Ibu Sari Wulandari, S.Pd.',
         penulis_role: 'guru',
@@ -129,6 +133,8 @@ function setupDatabase() {
         id: 'DSK-2',
         kelas_id: 'KLS-3A',
         bab_no: 1,
+        materi_id: firstSub ? firstSub.id : '',
+        materi_judul: firstSub ? firstSub.judul : '',
         penulis_id: 'USR-SISWA1',
         penulis_nama: 'Alya Putri',
         penulis_role: 'siswa',

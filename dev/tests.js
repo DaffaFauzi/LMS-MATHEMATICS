@@ -448,6 +448,21 @@ function run() {
     assert.strictEqual(savedDev.nama, 'Ahmad Developer, S.Pd.');
     assert.ok(savedDev.foto_url.startsWith('data:image/jpeg;base64,'));
 
+    // Isolasi profil pengembang per guru: perubahan oleh guru1 tidak menimpa guru2/guru5
+    const guru2Login = env.call('apiCall', 'login', { username: 'guru2', password: 'guru123' });
+    const g2Dash = env.call('apiCall', 'guru.getDashboard', {}, guru2Login.token);
+    assert.notStrictEqual(g2Dash.devProfile.nama, 'Ahmad Developer, S.Pd.', 'Profil guru2 tidak boleh tertimpa oleh guru1');
+    assert.strictEqual(g2Dash.devProfile.foto_url, 'svg://dev_avatar', 'Foto guru2 harus tetap terpisah dari guru1');
+    const savedDevG2 = env.call('apiCall', 'guru.saveDevProfile', {
+      nama: 'Pak Budi Santoso, S.Pd.',
+      foto_url: 'https://drive.google.com/thumbnail?id=GURU2FOTO&sz=w1200',
+      biografi: 'Biografi khusus Guru 2.'
+    }, guru2Login.token);
+    assert.strictEqual(savedDevG2.nama, 'Pak Budi Santoso, S.Pd.');
+    const g1DashAfter = env.call('apiCall', 'guru.getDashboard', {}, guru1.token);
+    assert.strictEqual(g1DashAfter.devProfile.nama, 'Ahmad Developer, S.Pd.', 'Profil guru1 harus tetap terjaga');
+    assert.ok(g1DashAfter.devProfile.foto_url.startsWith('data:image/jpeg;base64,'), 'Foto guru1 harus tetap terjaga');
+
     // Upload foto profil (bahkan dengan mimeType kosong -> infer dari ekstensi .jpg) + proxy media.getImageData
     const upProf = env.call('apiCall', 'guru.uploadFile', {
       folder: 'profil',
@@ -483,12 +498,28 @@ function run() {
       assert.ok(ths.some(t => t.id === guruTopic.id), `Akun ${u} wajib melihat topik forum yang sama`);
     }
 
+    // Forum per Sub-Bab (Materi): ambil sub-bab, buat topik terikat sub-bab, filter per materiId
+    const subBabs = env.call('apiCall', 'forum.subBabs', {}, guru1.token);
+    assert.ok(Array.isArray(subBabs) && subBabs.length >= 2, 'Daftar sub-bab untuk forum wajib tersedia');
+    const targetSub = subBabs[0];
+    const subTopic = env.call('apiCall', 'forum.create', {
+      bab_no: targetSub.bab_no,
+      materi_id: targetSub.id,
+      judul: 'Diskusi Sub-Bab ' + targetSub.judul,
+      isi: 'Mari berdiskusi khusus tentang sub-bab ini.'
+    }, guru1.token);
+    assert.strictEqual(subTopic.materi_id, targetSub.id);
+    const filteredSub = env.call('apiCall', 'forum.list', { materiId: targetSub.id }, siswa1.token);
+    assert.ok(filteredSub.some(t => t.id === subTopic.id && t.materi_judul === targetSub.judul), 'Filter forum per sub-bab wajib menampilkan topik terkait');
+
     const rendered = env.call('doGet', {}).getContent();
     assert.ok(rendered.includes('ic-chat'));
     assert.ok(rendered.includes('dev-avatar'));
     assert.ok(rendered.includes('data-sview="forum"'), 'Tab Forum Diskusi wajib ada di navigasi siswa');
     assert.ok(rendered.includes('loadSiswaForum'), 'Fungsi loadSiswaForum wajib ada');
     assert.ok(rendered.includes('loadStaffForum'), 'Fungsi loadStaffForum untuk Guru/Admin wajib ada');
+    assert.ok(rendered.includes('openMateriSubBabForum'), 'Forum per sub-bab di halaman Materi & Bab wajib ada');
+    assert.ok(rendered.includes('forumSubBabSelect'), 'Filter sub-bab di Forum Diskusi wajib ada');
     assert.ok(rendered.includes('startForumLiveSync'), 'Auto-sync live chat forum wajib ada');
     assert.ok(rendered.includes('sendLiveForumChat'), 'Live chat composer forum wajib ada');
     assert.ok(rendered.includes('staff-hero'), 'Hero banner modern Guru/Admin wajib ada');

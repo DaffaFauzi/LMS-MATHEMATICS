@@ -13,9 +13,37 @@ function userCanAccessDiskusiRow(session, row) {
   return allowed.indexOf(kid) >= 0;
 }
 
-function forumListThreads(session, babNo) {
+function forumListSubBabs(session) {
+  var rows = readSheet('Materi', true);
+  var out = [];
+  for (var i = 0; i < rows.length; i++) {
+    var m = rows[i];
+    if (session.user.role === 'siswa' && m.status !== 'terbit') continue;
+    if (session.user.role === 'guru' && !guruHasBabAccess(session.permissions, m.bab_no)) continue;
+    out.push({
+      id: m.id,
+      bab_no: Number(m.bab_no || 0),
+      urutan: Number(m.urutan || 0),
+      judul: m.judul || ''
+    });
+  }
+  out.sort(function (a, b) {
+    if (a.bab_no !== b.bab_no) return a.bab_no - b.bab_no;
+    return a.urutan - b.urutan;
+  });
+  return out;
+}
+
+function forumListThreads(session, babNo, materiId) {
   var all = readSheet('Diskusi', true);
   var filterBab = (babNo !== undefined && babNo !== null && babNo !== '') ? Number(babNo) : null;
+  var filterMateri = String(materiId || '').trim();
+
+  var materiRows = readSheet('Materi', true);
+  var materiById = {};
+  for (var m = 0; m < materiRows.length; m++) {
+    materiById[materiRows[m].id] = materiRows[m];
+  }
 
   var roots = [];
   var repliesByParent = {};
@@ -26,6 +54,9 @@ function forumListThreads(session, babNo) {
     var pid = String(r.parent_id || '').trim();
     if (!pid) {
       if (filterBab !== null && !isNaN(filterBab) && Number(r.bab_no || 0) !== filterBab) {
+        continue;
+      }
+      if (filterMateri && String(r.materi_id || '').trim() !== filterMateri) {
         continue;
       }
       roots.push(r);
@@ -42,10 +73,14 @@ function forumListThreads(session, babNo) {
     var lastTime = replies.length
       ? String(replies[replies.length - 1].dibuat_pada || root.dibuat_pada || '')
       : String(root.dibuat_pada || '');
+    var mid = String(root.materi_id || '').trim();
+    var mObj = mid ? materiById[mid] : null;
     return {
       id: root.id,
       kelas_id: root.kelas_id || '*',
-      bab_no: Number(root.bab_no || 0),
+      bab_no: Number(root.bab_no || (mObj ? mObj.bab_no : 0) || 0),
+      materi_id: mid,
+      materi_judul: String(root.materi_judul || (mObj ? mObj.judul : '') || ''),
       penulis_id: root.penulis_id,
       penulis_nama: root.penulis_nama || 'Pengguna',
       penulis_role: root.penulis_role || 'siswa',
@@ -87,6 +122,8 @@ function forumCreatePost(session, payload) {
 
   var kelasId = '*';
   var babNo = 0;
+  var materiId = '';
+  var materiJudul = '';
   var judul = '';
 
   if (parentId) {
@@ -99,6 +136,8 @@ function forumCreatePost(session, payload) {
     }
     kelasId = parent.kelas_id || '*';
     babNo = Number(parent.bab_no || 0);
+    materiId = String(parent.materi_id || '').trim();
+    materiJudul = String(parent.materi_judul || '').trim();
   } else {
     judul = String(payload.judul || '').trim();
     if (!judul) {
@@ -107,6 +146,17 @@ function forumCreatePost(session, payload) {
     if (judul.length > 140) judul = judul.slice(0, 140);
     babNo = Number(payload.bab_no || 0);
     if (isNaN(babNo) || babNo < 0 || babNo > 5) babNo = 0;
+
+    materiId = String(payload.materi_id || '').trim();
+    if (materiId) {
+      var matObj = findById('Materi', materiId);
+      if (matObj) {
+        babNo = Number(matObj.bab_no || babNo || 0);
+        materiJudul = String(matObj.judul || '').trim();
+      } else {
+        materiId = '';
+      }
+    }
 
     if (session.user.role === 'siswa') {
       var sKelas = (session.permissions && session.permissions.kelas_ids) || [];
@@ -127,6 +177,8 @@ function forumCreatePost(session, payload) {
   var created = insertRow('Diskusi', {
     kelas_id: kelasId,
     bab_no: babNo,
+    materi_id: materiId,
+    materi_judul: materiJudul,
     penulis_id: session.user.id,
     penulis_nama: session.user.nama,
     penulis_role: session.user.role,

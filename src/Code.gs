@@ -51,7 +51,10 @@ function apiCall(action, payload, token) {
       return getSchoolMetaMap();
     case 'forum.list':
       requireAuth(token, ['siswa', 'guru', 'admin']);
-      return forumListThreads(session, payload.babNo);
+      return forumListThreads(session, payload.babNo, payload.materiId);
+    case 'forum.subBabs':
+      requireAuth(token, ['siswa', 'guru', 'admin']);
+      return forumListSubBabs(session);
     case 'forum.create':
       requireAuth(token, ['siswa', 'guru', 'admin']);
       return forumCreatePost(session, payload);
@@ -285,6 +288,7 @@ function attachBootstrapData(authRes) {
   };
   authRes.kelasList = listKelasForUser(session);
   authRes.babList = listBabAll();
+  authRes.subBabList = forumListSubBabs(session);
   authRes.schoolMeta = getSchoolMetaMap();
   authRes.dashboard = (authRes.user.role === 'siswa')
     ? siswaGetDashboard(session)

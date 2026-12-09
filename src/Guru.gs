@@ -59,25 +59,53 @@ function guruGetDashboard(session) {
     },
     announcements: listAnnouncementsForUser(session).slice(0, 5),
     babs: listBabAll(),
-    devProfile: getDeveloperProfile(),
+    devProfile: getDeveloperProfile(session),
     forumThreads: forumListThreads(session, null).slice(0, 6)
   };
 }
 
-function getDeveloperProfile() {
+function devProfileKey(uid, field) {
+  return 'dev_' + field + '_' + String(uid || 'GLOBAL').trim();
+}
+
+function getDeveloperProfile(session) {
   var cfg = getSchoolMetaMap();
+  var u = (session && session.user) ? session.user : null;
+  var uid = u && u.id ? String(u.id).trim() : 'GLOBAL';
+  var defaultName = (u && u.nama) ? u.nama : 'Tim Pengembang MathSmart';
+  var defaultRole = (u && u.role === 'admin')
+    ? 'Administrator & Pengembang LMS MathSmart'
+    : 'Guru & Pengembang Pembelajaran Matematika SD';
+  var defaultEmail = (u && u.username)
+    ? (u.username + '@mathsmart.sch.id')
+    : 'pengembang@mathsmart.sch.id';
+  var defaultBio = 'Pengajar & pengembang materi interaktif MathSmart untuk Matematika Kelas III SD (' + defaultName + '). Berfokus pada penyajian materi visual yang ramah anak, latihan soal berjenjang, serta evaluasi terpadu untuk mendampingi belajar siswa.';
+
+  var savedNama = cfg[devProfileKey(uid, 'nama')];
+  var savedPeran = cfg[devProfileKey(uid, 'peran')];
+  var savedInstansi = cfg[devProfileKey(uid, 'instansi')];
+  var savedEmail = cfg[devProfileKey(uid, 'email')];
+  var savedFoto = cfg[devProfileKey(uid, 'foto')];
+  var savedBio = cfg[devProfileKey(uid, 'bio')];
+
   return {
-    nama: cfg.dev_nama || 'Tim Pengembang MathSmart',
-    peran: cfg.dev_peran || 'Pengembang Media & LMS Matematika SD',
-    instansi: cfg.dev_instansi || 'Pendidikan Matematika / SD Negeri Harapan Bangsa',
-    email: cfg.dev_email || 'pengembang@mathsmart.sch.id',
-    foto_url: cfg.dev_foto || 'svg://dev_avatar',
-    biografi: cfg.dev_bio || 'Pengembang aplikasi pembelajaran interaktif MathSmart untuk Matematika Kelas III SD. Berfokus pada penyajian materi visual yang ramah anak, latihan soal berjenjang, serta evaluasi terpadu yang membantu siswa dan guru memantau perkembangan belajar secara efektif.'
+    user_id: uid,
+    nama: savedNama || defaultName,
+    peran: savedPeran || defaultRole,
+    instansi: savedInstansi || cfg.nama_sekolah || 'SD Negeri Harapan Bangsa',
+    email: savedEmail || defaultEmail,
+    foto_url: savedFoto || 'svg://dev_avatar',
+    biografi: savedBio || defaultBio
   };
 }
 
 function guruSaveDeveloperProfile(session, payload) {
   payload = payload || {};
+  var u = session && session.user;
+  if (!u || !u.id) {
+    throw new Error('Sesi pengguna tidak valid.');
+  }
+  var uid = String(u.id).trim();
   var nama = String(payload.nama || '').trim();
   if (!nama) {
     throw new Error('Nama pengembang wajib diisi.');
@@ -86,17 +114,20 @@ function guruSaveDeveloperProfile(session, payload) {
   if (!isSafeUrl(fotoUrl)) {
     throw new Error('Tautan foto pengembang tidak valid.');
   }
-  var patch = {
-    dev_nama: nama.slice(0, 120),
-    dev_peran: String(payload.peran || '').trim().slice(0, 160),
-    dev_instansi: String(payload.instansi || '').trim().slice(0, 160),
-    dev_email: String(payload.email || '').trim().slice(0, 120),
-    dev_foto: fotoUrl,
-    dev_bio: String(payload.biografi || '').trim().slice(0, 2000)
-  };
+  var patch = {};
+  patch[devProfileKey(uid, 'nama')] = nama.slice(0, 120);
+  patch[devProfileKey(uid, 'peran')] = String(payload.peran || '').trim().slice(0, 160);
+  patch[devProfileKey(uid, 'instansi')] = String(payload.instansi || '').trim().slice(0, 160);
+  patch[devProfileKey(uid, 'email')] = String(payload.email || '').trim().slice(0, 120);
+  patch[devProfileKey(uid, 'foto')] = fotoUrl;
+  patch[devProfileKey(uid, 'bio')] = String(payload.biografi || '').trim().slice(0, 2000);
+
   upsertPengaturanMap(patch);
-  writeLog(session.user, 'GURU_SAVE_DEV_PROFILE', 'Pengaturan', patch.dev_nama);
-  return getDeveloperProfile();
+  try {
+    updateRowById('Pengguna', uid, { foto_url: fotoUrl });
+  } catch (e) {}
+  writeLog(session.user, 'GURU_SAVE_DEV_PROFILE', uid, nama.slice(0, 120));
+  return getDeveloperProfile(session);
 }
 
 // --- Materi & Identitas Bab ---
