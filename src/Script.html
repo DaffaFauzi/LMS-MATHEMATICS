@@ -930,6 +930,8 @@
     APP.activeSiswaView = view;
     APP.activeSiswaParam = param;
     destroyCharts();
+    var sc = document.getElementById('siswaScrollBody');
+    if (sc) sc.scrollTop = 0;
     document.querySelectorAll('.siswa-tab, #siswaBottomNav button').forEach(function (btn) {
       btn.classList.toggle('active', btn.getAttribute('data-sview') === view);
     });

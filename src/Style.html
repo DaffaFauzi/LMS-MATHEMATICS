@@ -707,8 +707,16 @@
   }
   .content-area { padding: 24px 26px; max-width: 1240px; width: 100%; margin: 0 auto; }
 
-  /* Layout Siswa */
-  .siswa-shell { min-height: 100vh; display: flex; flex-direction: column; padding-bottom: 76px; }
+  /* Layout Siswa — Header & Navbar Tetap, Hanya Halaman Konten yang Scroll */
+  .siswa-shell {
+    height: 100vh; height: 100dvh; overflow: hidden;
+    display: flex; flex-direction: column; padding-bottom: 0;
+  }
+  .siswa-sticky-top { flex-shrink: 0; position: relative; z-index: 30; }
+  .siswa-body-scroll {
+    flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain;
+    padding-bottom: 24px;
+  }
   .siswa-header {
     background: var(--header-grad); color: #fff; padding: 14px 24px;
     display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 14px;
@@ -757,10 +765,12 @@
   .bottom-nav button.active { color: var(--primary-ink); background: var(--primary-soft); }
 
   /* Mode Fokus Ujian */
+  body.exam-focus-mode .siswa-sticky-top,
   body.exam-focus-mode .siswa-header,
   body.exam-focus-mode .siswa-top-nav,
   body.exam-focus-mode .bottom-nav { display: none !important; }
-  body.exam-focus-mode .siswa-shell { padding-bottom: 20px; }
+  body.exam-focus-mode .siswa-shell { padding-bottom: 0; }
+  body.exam-focus-mode .siswa-body-scroll { padding-bottom: 24px; }
 
   .mascot-banner {
     background: var(--mascot-bg); color: var(--text); border: 2px solid var(--mascot-border);
@@ -923,9 +933,9 @@
   /* Cetak Resmi & Rapor Mini */
   .print-only-block { display: none; }
   @media print {
-    .sidebar, .sidebar-backdrop, .topbar, .siswa-header, .siswa-top-nav, .bottom-nav, .no-print { display: none !important; }
+    .sidebar, .sidebar-backdrop, .topbar, .siswa-sticky-top, .siswa-header, .siswa-top-nav, .bottom-nav, .no-print { display: none !important; }
     .print-only-block { display: block !important; }
-    .staff-shell, .staff-main { display: block !important; height: auto !important; overflow: visible !important; }
+    .staff-shell, .staff-main, .siswa-shell, .siswa-body-scroll { display: block !important; height: auto !important; overflow: visible !important; padding: 0 !important; }
     body, body.dark-mode {
       background: #ffffff !important; color: #000000 !important;
       --surface: #ffffff; --surface-soft: #f8fafc; --text: #000000; --border: #94a3b8;
@@ -1109,6 +1119,7 @@
     .chat-msg-row { max-width: 94%; }
     .staff-hero { padding: 18px 18px; }
     .siswa-top-nav { display: none; }
+    .siswa-body-scroll { padding-bottom: 86px; }
     .bottom-nav { display: flex; }
     .dev-photo-box { width: 92px; height: 92px; }
     .modal-box { padding: 20px 18px; border-radius: 18px; }
