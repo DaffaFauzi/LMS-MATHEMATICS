@@ -764,6 +764,15 @@
     document.getElementById('staffShell').classList.add('hidden');
   }
 
+  function toggleLoginPassword() {
+    var inp = document.getElementById('loginPassword');
+    var btn = document.getElementById('btnToggleLoginPwd');
+    if (!inp) return;
+    var show = inp.type === 'password';
+    inp.type = show ? 'text' : 'password';
+    if (btn) btn.textContent = show ? '🙈' : '👁️';
+  }
+
   function handleLoginSubmit(ev) {
     ev.preventDefault();
     var username = document.getElementById('loginUsername').value.trim();
@@ -848,13 +857,13 @@
       openSiswaView('dashboard');
       startSiswaForumWatcher();
     } else {
-      stopSiswaForumWatcher();
       document.getElementById('siswaShell').classList.add('hidden');
       document.getElementById('staffShell').classList.remove('hidden');
       document.getElementById('staffRoleLabel').textContent = APP.user.role === 'admin' ? t('panel_admin') : t('panel_guru');
       document.getElementById('staffUserBadge').textContent = APP.user.nama + ' (' + t('role_' + APP.user.role).toUpperCase() + ')';
       buildStaffSidebar();
       openStaffView('dashboard');
+      startSiswaForumWatcher();
     }
   }
 
@@ -1101,7 +1110,7 @@
   }
 
   function markForumThreadSeen(threadId, ts) {
-    if (!APP.user || APP.user.role !== 'siswa' || !threadId) return;
+    if (!APP.user || !threadId) return;
     var k = forumSeenStorageKey();
     if (!k) return;
     var map = getForumSeenMap();
@@ -1114,23 +1123,38 @@
 
   function getUnreadGuruForumThreads(threads) {
     var seen = getForumSeenMap();
+    var isSiswa = APP.user && APP.user.role === 'siswa';
     return (threads || []).filter(function (th) {
-      var isGuruRoot = th.penulis_role === 'guru' || th.penulis_role === 'admin';
-      var hasGuruReply = (th.balasan || []).some(function (r) {
-        return r.penulis_role === 'guru' || r.penulis_role === 'admin';
-      });
-      if (!isGuruRoot && !hasGuruReply) return false;
+      var matchRole = function (role) {
+        return isSiswa ? (role === 'guru' || role === 'admin') : (role === 'siswa');
+      };
+      var hasRoot = matchRole(th.penulis_role);
+      var hasReply = (th.balasan || []).some(function (r) { return matchRole(r.penulis_role); });
+      if (!hasRoot && !hasReply) return false;
       var lastTs = String(th.terakhir_aktif || th.dibuat_pada || '');
       var seenTs = seen[th.id] ? String(seen[th.id]) : '';
       return !seenTs || lastTs > seenTs;
     });
   }
 
+  function latestThreadActorName(th, forSiswaWatcher) {
+    var matchRole = function (role) {
+      return forSiswaWatcher ? (role === 'guru' || role === 'admin') : (role === 'siswa');
+    };
+    var reps = th.balasan || [];
+    for (var i = reps.length - 1; i >= 0; i--) {
+      if (matchRole(reps[i].penulis_role)) return reps[i].penulis_nama || th.penulis_nama;
+    }
+    return th.penulis_nama;
+  }
+
   function updateSiswaForumBadges(threads, notifyNewToast) {
-    if (!APP.user || APP.user.role !== 'siswa') return;
+    if (!APP.user) return;
+    var isSiswa = APP.user.role === 'siswa';
     var unread = getUnreadGuruForumThreads(threads);
     var count = unread.length;
-    ['forumNavBadge', 'forumBottomBadge'].forEach(function (elId) {
+    var badgeIds = isSiswa ? ['forumNavBadge', 'forumBottomBadge'] : ['staffForumBadge'];
+    badgeIds.forEach(function (elId) {
       var el = document.getElementById(elId);
       if (!el) return;
       el.textContent = count > 9 ? '9+' : String(count);
@@ -1141,12 +1165,15 @@
       var notifKey = newest.id + ':' + (newest.terakhir_aktif || newest.dibuat_pada || '');
       if (!APP._siswaForumNotified[notifKey]) {
         APP._siswaForumNotified[notifKey] = true;
-        if (!(APP.activeSiswaView === 'forum' && APP._forumActiveId === newest.id)) {
-          showToast(
-            t('forum_guru_toast', { guru: newest.penulis_nama, judul: newest.judul }),
-            'info',
-            function () { openSiswaView('forum', { threadId: newest.id }); }
-          );
+        var curView = isSiswa ? APP.activeSiswaView : APP.activeStaffView;
+        if (!(curView === 'forum' && APP._forumActiveId === newest.id)) {
+          var actor = latestThreadActorName(newest, isSiswa);
+          var msgKey = isSiswa ? 'forum_guru_toast' : 'forum_siswa_toast';
+          var params = isSiswa ? { guru: actor, judul: newest.judul } : { siswa: actor, judul: newest.judul };
+          showToast(t(msgKey, params), 'info', function () {
+            if (isSiswa) openSiswaView('forum', { threadId: newest.id });
+            else openStaffView('forum', { threadId: newest.id });
+          });
         }
       }
     }
@@ -1161,10 +1188,10 @@
 
   function startSiswaForumWatcher() {
     stopSiswaForumWatcher();
-    if (!APP.user || APP.user.role !== 'siswa') return;
+    if (!APP.user) return;
     APP._siswaForumWatcher = setInterval(function () {
-      if (document.hidden || !APP.user || APP.user.role !== 'siswa') return;
-      if (APP.activeSiswaView === 'forum' || APP.activeSiswaView === 'examRunner') return;
+      if (document.hidden || !APP.user) return;
+      if (isOnLiveForumPage() || (APP.user.role === 'siswa' && APP.activeSiswaView === 'examRunner')) return;
       gasCall('forum.list', {}, { silent: true, suppressErrorToast: true })
         .then(function (threads) {
           APP._forumThreads = threads || [];
@@ -1602,7 +1629,7 @@
 
     var wasNearBottom = (msgEl.scrollHeight - msgEl.scrollTop - msgEl.clientHeight) < 80;
     msgEl.innerHTML = chatHtml;
-    if (APP.user && APP.user.role === 'siswa' && active) {
+    if (APP.user && active) {
       markForumThreadSeen(active.id, active.terakhir_aktif || active.dibuat_pada);
       updateSiswaForumBadges(APP._forumThreads || [], false);
     }
@@ -2617,7 +2644,8 @@
     var html = '<div class="nav-section">' + esc(t('nav_sec_learning')) + '</div>';
     items.forEach(function (it) {
       if (!it.show) return;
-      html += '<button class="nav-item" data-stview="' + it.id + '" onclick="openStaffView(\'' + it.id + '\')">' + navSvg(it.icon) + '<span>' + esc(it.label) + '</span></button>';
+      var badge = it.id === 'forum' ? '<span id="staffForumBadge" class="nav-badge nav-badge-staff hidden">0</span>' : '';
+      html += '<button class="nav-item" data-stview="' + it.id + '" onclick="openStaffView(\'' + it.id + '\')">' + navSvg(it.icon) + '<span>' + esc(it.label) + '</span>' + badge + '</button>';
     });
 
     if (isAdmin) {
@@ -2707,6 +2735,26 @@
       var studentClick = isAdmin ? 'openStaffView(\'admin_anggota\')' : (hasStaffPerm('kelola_siswa') ? 'openStaffView(\'siswa_kelas\')' : '');
       var materiClick = (!isAdmin && hasStaffPerm('materi')) ? 'openStaffView(\'materi\')' : '';
       var examClick = (!isAdmin && hasStaffPerm('koreksi_manual')) ? 'openStaffView(\'koreksi\')' : ((!isAdmin && hasStaffPerm('uts_uas')) ? 'openStaffView(\'ujian\')' : '');
+
+      var siswaUnread = getUnreadGuruForumThreads(threads);
+      updateSiswaForumBadges(threads, false);
+      if (siswaUnread.length) {
+        var topSiswaTh = siswaUnread[0];
+        var actorName = latestThreadActorName(topSiswaTh, false);
+        var extraSiswaN = siswaUnread.length - 1;
+        html += '<div class="forum-guru-alert" id="staffSiswaForumAlert">' +
+          '<div style="flex:1;min-width:220px;">' +
+            '<div class="flex items-center flex-wrap gap-1 mb-1">' +
+              '<span class="pill small pill-success">' + esc(t('forum_siswa_alert_badge')) + '</span>' +
+              (topSiswaTh.bab_no ? '<span class="pill small">' + esc(t('bab_n', { n: topSiswaTh.bab_no })) + '</span>' : '') +
+              (topSiswaTh.materi_judul ? '<span class="pill small pill-purple">' + esc(topSiswaTh.materi_judul) + '</span>' : '') +
+            '</div>' +
+            '<div style="font-weight:800;font-size:1.02rem;">' + esc(t('forum_siswa_alert_title', { siswa: actorName })) + '</div>' +
+            '<div class="small muted">' + esc(topSiswaTh.judul) + (extraSiswaN > 0 ? ' • ' + esc(t('forum_siswa_alert_more', { n: extraSiswaN })) : '') + '</div>' +
+          '</div>' +
+          '<button type="button" class="btn btn-success" onclick="openStaffView(\'forum\',{threadId:\'' + esc(topSiswaTh.id) + '\'})">' + esc(t('forum_guru_alert_btn')) + '</button>' +
+        '</div>';
+      }
 
       html += '<div class="grid grid-4 mb-2">' +
         '<div class="stat-card stat-blue ' + (studentClick ? 'stat-clickable' : '') + '" ' + (studentClick ? 'onclick="' + studentClick + '"' : '') + '>' +

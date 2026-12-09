@@ -1,6 +1,95 @@
-<!-- PartialAuth.html — Halaman Login -->
+<!-- PartialAuth.html — Halaman Login Split-Screen Modern -->
 <section id="viewLogin" class="login-wrap">
-  <div class="login-card view-fade">
+  <div class="login-hero-pane" aria-hidden="true">
+    <!-- Latar Ilustrasi Matematika Interaktif & Hidup -->
+    <svg class="login-hero-art" viewBox="0 0 900 760" preserveAspectRatio="xMidYMid slice">
+      <defs>
+        <linearGradient id="lhSky" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0%" stop-color="#071124"/>
+          <stop offset="48%" stop-color="#172554"/>
+          <stop offset="100%" stop-color="#0369a1"/>
+        </linearGradient>
+        <radialGradient id="lhGlow1" cx="78%" cy="22%" r="48%">
+          <stop offset="0%" stop-color="rgba(56,189,248,0.42)"/>
+          <stop offset="100%" stop-color="rgba(56,189,248,0)"/>
+        </radialGradient>
+        <radialGradient id="lhGlow2" cx="18%" cy="76%" r="46%">
+          <stop offset="0%" stop-color="rgba(124,58,237,0.34)"/>
+          <stop offset="100%" stop-color="rgba(124,58,237,0)"/>
+        </radialGradient>
+        <pattern id="lhGrid" width="44" height="44" patternUnits="userSpaceOnUse">
+          <path d="M 44 0 L 0 0 0 44" fill="none" stroke="rgba(148,163,184,0.11)" stroke-width="1"/>
+        </pattern>
+      </defs>
+      <rect width="900" height="760" fill="url(#lhSky)"/>
+      <rect width="900" height="760" fill="url(#lhGrid)"/>
+      <rect width="900" height="760" fill="url(#lhGlow1)"/>
+      <rect width="900" height="760" fill="url(#lhGlow2)"/>
+
+      <!-- Elemen Geometris & Alat Peraga Matematika -->
+      <g opacity="0.22" stroke="#bae6fd" stroke-width="2" fill="none">
+        <circle cx="710" cy="145" r="88"/>
+        <circle cx="710" cy="145" r="56" stroke-dasharray="6 6"/>
+        <polygon points="150,120 230,245 70,245"/>
+        <rect x="615" y="340" width="175" height="175" rx="22" transform="rotate(14 702 427)"/>
+      </g>
+
+      <!-- Kartu Ilustrasi Matematika Mengambang -->
+      <g transform="translate(470,115)">
+        <rect x="0" y="0" width="330" height="190" rx="24" fill="rgba(15,23,42,0.52)" stroke="rgba(186,230,253,0.28)" stroke-width="1.5"/>
+        <text x="26" y="42" font-size="15" font-weight="800" fill="#7dd3fc" font-family="sans-serif">NILAI TEMPAT &amp; OPERASI</text>
+        <rect x="26" y="64" width="66" height="66" rx="12" fill="#2563eb" opacity="0.9"/>
+        <text x="59" y="106" text-anchor="middle" font-size="26" font-weight="800" fill="#fff" font-family="sans-serif">300</text>
+        <text x="108" y="104" text-anchor="middle" font-size="24" font-weight="800" fill="#bae6fd">+</text>
+        <rect x="124" y="64" width="66" height="66" rx="12" fill="#16a34a" opacity="0.9"/>
+        <text x="157" y="106" text-anchor="middle" font-size="26" font-weight="800" fill="#fff" font-family="sans-serif">40</text>
+        <text x="206" y="104" text-anchor="middle" font-size="24" font-weight="800" fill="#bae6fd">+</text>
+        <rect x="222" y="64" width="66" height="66" rx="12" fill="#f59e0b" opacity="0.95"/>
+        <text x="255" y="106" text-anchor="middle" font-size="26" font-weight="800" fill="#0f172a" font-family="sans-serif">5</text>
+        <text x="26" y="164" font-size="16" font-weight="700" fill="#e0f2fe" font-family="sans-serif">= 345 • Bilangan Cacah</text>
+      </g>
+
+      <!-- Simbol Matematika Dekoratif -->
+      <g font-family="sans-serif" font-weight="800" fill="rgba(255,255,255,0.16)">
+        <text x="95" y="340" font-size="76">+</text>
+        <text x="350" y="190" font-size="64">×</text>
+        <text x="795" y="455" font-size="72">÷</text>
+        <text x="415" y="510" font-size="68">=</text>
+        <text x="240" y="470" font-size="52">%</text>
+      </g>
+
+      <!-- Penggaris & Busur Derajat Mini -->
+      <g transform="translate(545,355) rotate(-12)">
+        <rect x="0" y="0" width="230" height="46" rx="10" fill="rgba(250,204,21,0.88)"/>
+        <path d="M24 0v14M48 0v9M72 0v14M96 0v9M120 0v14M144 0v9M168 0v14M192 0v9M216 0v14" stroke="#78350f" stroke-width="2.5"/>
+      </g>
+    </svg>
+    <div class="login-hero-scrim"></div>
+
+    <div class="login-hero-content">
+      <div class="login-hero-top">
+        <span class="login-hero-badge">✨ MathSmart LMS</span>
+      </div>
+
+      <div class="login-hero-center">
+        <div class="login-hero-mascot ms-float">
+          <svg width="86" height="86"><use href="#ms-mascot"></use></svg>
+        </div>
+        <h2 class="login-hero-heading" data-i18n="login_hero_title">MathSmart LMS Portal</h2>
+        <p class="login-hero-lead" data-i18n="login_hero_sub">Platform belajar Matematika Kelas III SD yang interaktif, ramah anak, dan terpantau langsung oleh guru &amp; orang tua.</p>
+      </div>
+
+      <div class="login-hero-chips">
+        <div class="login-chip"><span class="login-chip-num">01</span><span data-i18n="login_chip_1">Bilangan Cacah</span></div>
+        <div class="login-chip"><span class="login-chip-num">02</span><span data-i18n="login_chip_2">Kalimat Matematika</span></div>
+        <div class="login-chip"><span class="login-chip-num">03</span><span data-i18n="login_chip_3">Pengukuran</span></div>
+        <div class="login-chip"><span class="login-chip-num">04</span><span data-i18n="login_chip_4">Bangun Datar</span></div>
+        <div class="login-chip"><span class="login-chip-num">05</span><span data-i18n="login_chip_5">Penyajian Data</span></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="login-form-pane">
     <div class="login-topbar">
       <div class="pref-bar">
         <div class="pref-pill-group" role="group" aria-label="Bahasa">
@@ -13,30 +102,37 @@
       </div>
     </div>
 
-    <div class="login-brand">
-      <svg class="login-logo" width="48" height="48" aria-hidden="true"><use href="#ms-logo"></use></svg>
-      <div>
+    <div class="login-card view-fade">
+      <div class="login-brand-center">
+        <svg class="login-logo" width="56" height="56" aria-hidden="true"><use href="#ms-logo"></use></svg>
         <h1 class="login-title">MathSmart</h1>
-        <div class="login-subtitle muted" data-i18n="app_subtitle">LMS Matematika Kelas III SD</div>
+        <div class="login-welcome" data-i18n="login_welcome">Halo, selamat datang 👋</div>
+        <p class="login-desc muted" data-i18n="login_desc">Masuk menggunakan akun yang diberikan oleh sekolah atau guru kamu.</p>
       </div>
-    </div>
 
-    <p class="login-desc muted" data-i18n="login_desc">Masuk menggunakan akun yang diberikan oleh sekolah atau guru kamu.</p>
+      <form id="loginForm" class="login-form" onsubmit="return handleLoginSubmit(event)">
+        <div class="form-group">
+          <label class="form-label" for="loginUsername" data-i18n="login_username">Username</label>
+          <div class="login-input-wrap">
+            <span class="login-input-ic" aria-hidden="true">👤</span>
+            <input id="loginUsername" class="form-control login-input-padded" type="text" autocomplete="username" data-i18n-ph="login_username_ph" placeholder="Contoh: siswa1" required />
+          </div>
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="loginPassword" data-i18n="login_password">Kata Sandi</label>
+          <div class="login-input-wrap">
+            <span class="login-input-ic" aria-hidden="true">🔒</span>
+            <input id="loginPassword" class="form-control login-input-padded login-input-pwd" type="password" autocomplete="current-password" data-i18n-ph="login_password_ph" placeholder="Masukkan kata sandi" required />
+            <button type="button" id="btnToggleLoginPwd" class="login-pwd-toggle" onclick="toggleLoginPassword()" aria-label="Lihat Kata Sandi">👁️</button>
+          </div>
+        </div>
+        <button type="submit" class="btn btn-lg login-submit-btn" data-i18n="login_btn">Masuk ke MathSmart</button>
+      </form>
 
-    <form id="loginForm" class="login-form" onsubmit="return handleLoginSubmit(event)">
-      <div class="form-group">
-        <label class="form-label" for="loginUsername" data-i18n="login_username">Username</label>
-        <input id="loginUsername" class="form-control" type="text" autocomplete="username" data-i18n-ph="login_username_ph" placeholder="Contoh: siswa1" required />
+      <div class="card-soft login-help small muted" data-i18n-html="login_help">
+        Lupa kata sandi? Hubungi <strong>Admin</strong> atau wali kelasmu untuk mengatur ulang kata sandi.
       </div>
-      <div class="form-group">
-        <label class="form-label" for="loginPassword" data-i18n="login_password">Kata Sandi</label>
-        <input id="loginPassword" class="form-control" type="password" autocomplete="current-password" data-i18n-ph="login_password_ph" placeholder="Masukkan kata sandi" required />
-      </div>
-      <button type="submit" class="btn btn-lg login-submit-btn" data-i18n="login_btn">Masuk ke MathSmart</button>
-    </form>
-
-    <div class="card-soft login-help small muted" data-i18n-html="login_help">
-      Lupa kata sandi? Hubungi <strong>Admin</strong> atau wali kelasmu untuk mengatur ulang kata sandi.
+      <div class="login-footer-ver small muted" data-i18n="app_subtitle">LMS Matematika Kelas III SD</div>
     </div>
   </div>
 </section>

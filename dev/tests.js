@@ -555,6 +555,10 @@ function run() {
     assert.ok(rendered.includes('onForumChatImgUploaded'), 'Upload gambar di live chat forum wajib ada');
     assert.ok(rendered.includes('forumImgBar'), 'Bar pratinjau gambar forum wajib ada');
     assert.ok(rendered.includes('forumNavBadge'), 'Badge notifikasi diskusi guru di tab siswa wajib ada');
+    assert.ok(rendered.includes('staffForumBadge'), 'Badge notifikasi diskusi siswa di sidebar guru/admin wajib ada');
+    assert.ok(rendered.includes('staffSiswaForumAlert'), 'Banner notifikasi diskusi siswa di dashboard guru wajib ada');
+    assert.ok(rendered.includes('login-hero-pane'), 'Halaman login split-screen modern wajib ada');
+    assert.ok(rendered.includes('toggleLoginPassword'), 'Tombol lihat/sembunyikan kata sandi login wajib ada');
     assert.ok(rendered.includes('startSiswaForumWatcher'), 'Watcher notifikasi diskusi guru real-time wajib ada');
     assert.ok(rendered.includes('openMathLabModal'), 'Lab Hitung Visual Kelas 3 SD wajib ada');
     assert.ok(rendered.includes('staff-hero'), 'Hero banner modern Guru/Admin wajib ada');
