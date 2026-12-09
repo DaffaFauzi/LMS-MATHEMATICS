@@ -1,0 +1,162 @@
+/**
+ * Forum.gs — Forum Diskusi Kelas (Siswa, Guru, Admin) berbasis sheet Diskusi.
+ */
+
+function userCanAccessDiskusiRow(session, row) {
+  if (!session || !session.user) return false;
+  if (session.user.role === 'admin') return true;
+  var kid = String(row.kelas_id || '*');
+  if (kid === '*' || !kid) return true;
+  var allowed = (session.permissions && session.permissions.kelas_ids) || [];
+  if (allowed.indexOf('*') >= 0) return true;
+  return allowed.indexOf(kid) >= 0;
+}
+
+function forumListThreads(session, babNo) {
+  var all = readSheet('Diskusi', true);
+  var filterBab = (babNo !== undefined && babNo !== null && babNo !== '') ? Number(babNo) : null;
+
+  var roots = [];
+  var repliesByParent = {};
+
+  for (var i = 0; i < all.length; i++) {
+    var r = all[i];
+    if (!userCanAccessDiskusiRow(session, r)) continue;
+    var pid = String(r.parent_id || '').trim();
+    if (!pid) {
+      if (filterBab !== null && !isNaN(filterBab) && Number(r.bab_no || 0) !== filterBab) {
+        continue;
+      }
+      roots.push(r);
+    } else {
+      if (!repliesByParent[pid]) repliesByParent[pid] = [];
+      repliesByParent[pid].push(r);
+    }
+  }
+
+  var threads = roots.map(function (root) {
+    var replies = (repliesByParent[root.id] || []).slice().sort(function (a, b) {
+      return String(a.dibuat_pada || '').localeCompare(String(b.dibuat_pada || ''));
+    });
+    var lastTime = replies.length
+      ? String(replies[replies.length - 1].dibuat_pada || root.dibuat_pada || '')
+      : String(root.dibuat_pada || '');
+    return {
+      id: root.id,
+      kelas_id: root.kelas_id || '*',
+      bab_no: Number(root.bab_no || 0),
+      penulis_id: root.penulis_id,
+      penulis_nama: root.penulis_nama || 'Pengguna',
+      penulis_role: root.penulis_role || 'siswa',
+      judul: root.judul || '',
+      isi: root.isi || '',
+      dibuat_pada: root.dibuat_pada || '',
+      terakhir_aktif: lastTime,
+      jumlah_balasan: replies.length,
+      balasan: replies.map(function (rep) {
+        return {
+          id: rep.id,
+          parent_id: rep.parent_id,
+          penulis_id: rep.penulis_id,
+          penulis_nama: rep.penulis_nama || 'Pengguna',
+          penulis_role: rep.penulis_role || 'siswa',
+          isi: rep.isi || '',
+          dibuat_pada: rep.dibuat_pada || ''
+        };
+      })
+    };
+  });
+
+  threads.sort(function (a, b) {
+    return String(b.terakhir_aktif || '').localeCompare(String(a.terakhir_aktif || ''));
+  });
+  return threads;
+}
+
+function forumCreatePost(session, payload) {
+  payload = payload || {};
+  var parentId = String(payload.parent_id || '').trim();
+  var isi = String(payload.isi || '').trim();
+  if (!isi) {
+    throw new Error('Isi pesan diskusi wajib diisi.');
+  }
+  if (isi.length > 2000) {
+    isi = isi.slice(0, 2000);
+  }
+
+  var kelasId = '*';
+  var babNo = 0;
+  var judul = '';
+
+  if (parentId) {
+    var parent = findById('Diskusi', parentId);
+    if (!parent || String(parent.parent_id || '').trim()) {
+      throw new Error('Topik diskusi tidak ditemukan.');
+    }
+    if (!userCanAccessDiskusiRow(session, parent)) {
+      throw new Error('Akses ditolak.');
+    }
+    kelasId = parent.kelas_id || '*';
+    babNo = Number(parent.bab_no || 0);
+  } else {
+    judul = String(payload.judul || '').trim();
+    if (!judul) {
+      throw new Error('Judul topik diskusi wajib diisi.');
+    }
+    if (judul.length > 140) judul = judul.slice(0, 140);
+    babNo = Number(payload.bab_no || 0);
+    if (isNaN(babNo) || babNo < 0 || babNo > 5) babNo = 0;
+
+    if (session.user.role === 'siswa') {
+      var sKelas = (session.permissions && session.permissions.kelas_ids) || [];
+      kelasId = sKelas[0] || 'KLS-3A';
+    } else if (session.user.role === 'guru') {
+      var reqKelas = String(payload.kelas_id || '').trim();
+      var gKelas = (session.permissions && session.permissions.kelas_ids) || [];
+      if (reqKelas && (reqKelas === '*' || gKelas.indexOf(reqKelas) >= 0 || gKelas.indexOf('*') >= 0)) {
+        kelasId = reqKelas;
+      } else {
+        kelasId = gKelas[0] || 'KLS-3A';
+      }
+    } else {
+      kelasId = String(payload.kelas_id || '*').trim() || '*';
+    }
+  }
+
+  var created = insertRow('Diskusi', {
+    kelas_id: kelasId,
+    bab_no: babNo,
+    penulis_id: session.user.id,
+    penulis_nama: session.user.nama,
+    penulis_role: session.user.role,
+    parent_id: parentId,
+    judul: judul,
+    isi: isi
+  }, 'DSK');
+
+  writeLog(session.user, parentId ? 'FORUM_BALAS' : 'FORUM_BUAT_TOPIK', created.id, judul || parentId);
+  return created;
+}
+
+function forumDeletePost(session, postId) {
+  var target = findById('Diskusi', postId);
+  if (!target) {
+    throw new Error('Pesan diskusi tidak ditemukan.');
+  }
+  var isOwner = String(target.penulis_id) === String(session.user.id);
+  var isStaffModerator = session.user.role === 'admin' ||
+    (session.user.role === 'guru' && userCanAccessDiskusiRow(session, target));
+  if (!isOwner && !isStaffModerator) {
+    throw new Error('Akses ditolak.');
+  }
+
+  if (!String(target.parent_id || '').trim()) {
+    deleteRowsWhere('Diskusi', function (r) {
+      return String(r.id) === String(target.id) || String(r.parent_id) === String(target.id);
+    });
+  } else {
+    deleteRowById('Diskusi', target.id);
+  }
+  writeLog(session.user, 'FORUM_HAPUS', target.id, target.judul || target.parent_id || '');
+  return { ok: true };
+}

@@ -399,6 +399,62 @@ function run() {
     assert.ok(rendered.includes('loadAdminAnggota'), 'Fungsi loadAdminAnggota harus ada');
   });
 
+  test('16. Forum Diskusi Dashboard Siswa & Profil Pengembang Dashboard Guru', () => {
+    const sDash = env.call('apiCall', 'siswa.getDashboard', {}, siswa1.token);
+    assert.ok(Array.isArray(sDash.forumThreads) && sDash.forumThreads.length >= 1, 'Dashboard siswa wajib memuat forumThreads');
+    assert.strictEqual(sDash.forumThreads[0].jumlah_balasan >= 1, true);
+
+    const topic = env.call('apiCall', 'forum.create', {
+      bab_no: 2,
+      judul: 'Tanya Kalimat Matematika Pengurangan',
+      isi: 'Bagaimana cara mengisi angka kosong di □ - 15 = 20?'
+    }, siswa1.token);
+    assert.ok(topic.id);
+    assert.strictEqual(topic.penulis_role, 'siswa');
+    assert.strictEqual(topic.bab_no, 2);
+
+    const reply = env.call('apiCall', 'forum.create', {
+      parent_id: topic.id,
+      isi: 'Tinggal jumlahkan 20 + 15 = 35 ya!'
+    }, guru1.token);
+    assert.strictEqual(reply.penulis_role, 'guru');
+
+    const filtered = env.call('apiCall', 'forum.list', { babNo: 2 }, siswa1.token);
+    const foundTopic = filtered.find(t => t.id === topic.id);
+    assert.ok(foundTopic && foundTopic.jumlah_balasan === 1);
+
+    // Siswa lain tidak boleh menghapus topik milik siswa1
+    assert.throws(() => env.call('apiCall', 'forum.delete', { id: topic.id }, siswa4.token), /Akses ditolak/);
+
+    // Guru dashboard memuat Profil Pengembang (foto + biografi)
+    const gDash = env.call('apiCall', 'guru.getDashboard', {}, guru1.token);
+    assert.ok(gDash.devProfile && gDash.devProfile.nama && gDash.devProfile.foto_url && gDash.devProfile.biografi);
+    assert.ok(Array.isArray(gDash.forumThreads) && gDash.forumThreads.length >= 1);
+
+    // Siswa tidak boleh mengubah profil pengembang, URL berbahaya ditolak, Guru bisa menyimpan foto + bio
+    assert.throws(() => env.call('apiCall', 'guru.saveDevProfile', { nama: 'Hacker' }, siswa1.token), /Akses ditolak/);
+    assert.throws(() => env.call('apiCall', 'guru.saveDevProfile', {
+      nama: 'Pengembang', foto_url: 'javascript:alert(1)'
+    }, guru1.token), /tidak valid/);
+
+    const savedDev = env.call('apiCall', 'guru.saveDevProfile', {
+      nama: 'Ahmad Developer, S.Pd.',
+      peran: 'Pengembang LMS MathSmart',
+      instansi: 'Universitas Pendidikan',
+      email: 'ahmad@contoh.id',
+      foto_url: 'https://drive.google.com/uc?export=view&id=TESTFOTO123',
+      biografi: 'Lulusan Pendidikan Matematika yang fokus pada media ajar SD.'
+    }, guru1.token);
+    assert.strictEqual(savedDev.nama, 'Ahmad Developer, S.Pd.');
+    assert.strictEqual(savedDev.foto_url, 'https://drive.google.com/uc?export=view&id=TESTFOTO123');
+
+    const rendered = env.call('doGet', {}).getContent();
+    assert.ok(rendered.includes('ic-chat'));
+    assert.ok(rendered.includes('dev-avatar'));
+    assert.ok(rendered.includes('renderForumCardInner'));
+    assert.ok(rendered.includes('renderDeveloperProfileCard'));
+  });
+
   console.log(`\nRingkasan Uji: ${passed} lulus, ${failed} gagal.`);
   if (failed > 0) process.exit(1);
 }

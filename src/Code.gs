@@ -49,6 +49,15 @@ function apiCall(action, payload, token) {
       return listBabAll();
     case 'getSchoolMeta':
       return getSchoolMetaMap();
+    case 'forum.list':
+      requireAuth(token, ['siswa', 'guru', 'admin']);
+      return forumListThreads(session, payload.babNo);
+    case 'forum.create':
+      requireAuth(token, ['siswa', 'guru', 'admin']);
+      return forumCreatePost(session, payload);
+    case 'forum.delete':
+      requireAuth(token, ['siswa', 'guru', 'admin']);
+      return forumDeletePost(session, payload.id);
 
     // --- Siswa ---
     case 'siswa.getDashboard':
@@ -185,6 +194,9 @@ function apiCall(action, payload, token) {
     case 'guru.deletePengumuman':
       requireAuth(token, ['guru', 'admin']);
       return guruDeleteAnnouncement(session, payload.id);
+    case 'guru.saveDevProfile':
+      requireAuth(token, ['guru', 'admin']);
+      return guruSaveDeveloperProfile(session, payload);
 
     // --- Admin ---
     case 'admin.getUsers':

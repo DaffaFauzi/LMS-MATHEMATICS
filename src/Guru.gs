@@ -58,8 +58,45 @@ function guruGetDashboard(session) {
       ujianMenungguKoreksi: pendingKoreksi.length
     },
     announcements: listAnnouncementsForUser(session).slice(0, 5),
-    babs: listBabAll()
+    babs: listBabAll(),
+    devProfile: getDeveloperProfile(),
+    forumThreads: forumListThreads(session, null).slice(0, 6)
   };
+}
+
+function getDeveloperProfile() {
+  var cfg = getSchoolMetaMap();
+  return {
+    nama: cfg.dev_nama || 'Tim Pengembang MathSmart',
+    peran: cfg.dev_peran || 'Pengembang Media & LMS Matematika SD',
+    instansi: cfg.dev_instansi || 'Pendidikan Matematika / SD Negeri Harapan Bangsa',
+    email: cfg.dev_email || 'pengembang@mathsmart.sch.id',
+    foto_url: cfg.dev_foto || 'svg://dev_avatar',
+    biografi: cfg.dev_bio || 'Pengembang aplikasi pembelajaran interaktif MathSmart untuk Matematika Kelas III SD. Berfokus pada penyajian materi visual yang ramah anak, latihan soal berjenjang, serta evaluasi terpadu yang membantu siswa dan guru memantau perkembangan belajar secara efektif.'
+  };
+}
+
+function guruSaveDeveloperProfile(session, payload) {
+  payload = payload || {};
+  var nama = String(payload.nama || '').trim();
+  if (!nama) {
+    throw new Error('Nama pengembang wajib diisi.');
+  }
+  var fotoUrl = String(payload.foto_url || '').trim() || 'svg://dev_avatar';
+  if (!isSafeUrl(fotoUrl)) {
+    throw new Error('Tautan foto pengembang tidak valid.');
+  }
+  var patch = {
+    dev_nama: nama.slice(0, 120),
+    dev_peran: String(payload.peran || '').trim().slice(0, 160),
+    dev_instansi: String(payload.instansi || '').trim().slice(0, 160),
+    dev_email: String(payload.email || '').trim().slice(0, 120),
+    dev_foto: fotoUrl,
+    dev_bio: String(payload.biografi || '').trim().slice(0, 2000)
+  };
+  upsertPengaturanMap(patch);
+  writeLog(session.user, 'GURU_SAVE_DEV_PROFILE', 'Pengaturan', patch.dev_nama);
+  return getDeveloperProfile();
 }
 
 // --- Materi & Identitas Bab ---

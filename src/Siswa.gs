@@ -60,7 +60,8 @@ function siswaGetDashboard(session) {
     utsUasList: utsUasList,
     ujianTersedia: ujianData.filter(function (u) { return u.bisa_kerjakan; }).slice(0, 4),
     badges: badgesData.earnedBadges,
-    announcements: listAnnouncementsForUser(session).slice(0, 4)
+    announcements: listAnnouncementsForUser(session).slice(0, 4),
+    forumThreads: forumListThreads(session, null)
   };
 }
 

@@ -25,6 +25,10 @@ var SCHEMA_SHEETS = {
   Log: ['id', 'dibuat_pada', 'diubah_pada', 'user_id', 'username', 'role', 'aksi', 'target', 'detail']
 };
 
+var EXTRA_SHEET_HEADERS = {
+  Diskusi: ['id', 'dibuat_pada', 'diubah_pada', 'kelas_id', 'bab_no', 'penulis_id', 'penulis_nama', 'penulis_role', 'parent_id', 'judul', 'isi']
+};
+
 var CACHEABLE_SHEETS = {
   Kelas: 300,
   AnggotaKelas: 180,
@@ -182,7 +186,7 @@ function serializeRowByHeaders(headers, obj) {
 function insertRow(sheetName, data, idPrefix) {
   return withScriptLock(function () {
     var ss = getSpreadsheet();
-    var headers = SCHEMA_SHEETS[sheetName];
+    var headers = SCHEMA_SHEETS[sheetName] || EXTRA_SHEET_HEADERS[sheetName];
     var sh = getOrCreateSheet(ss, sheetName, headers);
     var actualHeaders = sh.getRange(1, 1, 1, Math.max(1, sh.getLastColumn())).getValues()[0];
     if (!actualHeaders[0]) actualHeaders = headers;
@@ -208,7 +212,7 @@ function insertRowsBatch(sheetName, items, idPrefix) {
   if (!items || !items.length) return [];
   return withScriptLock(function () {
     var ss = getSpreadsheet();
-    var headers = SCHEMA_SHEETS[sheetName];
+    var headers = SCHEMA_SHEETS[sheetName] || EXTRA_SHEET_HEADERS[sheetName];
     var sh = getOrCreateSheet(ss, sheetName, headers);
     var actualHeaders = sh.getRange(1, 1, 1, Math.max(1, sh.getLastColumn())).getValues()[0];
     if (!actualHeaders[0]) actualHeaders = headers;
@@ -332,6 +336,23 @@ function findById(sheetName, id) {
     if (String(rows[i].id) === String(id)) return rows[i];
   }
   return null;
+}
+
+function upsertPengaturanMap(settingsMap) {
+  var existing = readSheet('Pengaturan', true);
+  var byKey = {};
+  for (var i = 0; i < existing.length; i++) {
+    byKey[existing[i].kunci] = existing[i];
+  }
+  for (var k in settingsMap) {
+    if (!Object.prototype.hasOwnProperty.call(settingsMap, k)) continue;
+    var val = String(settingsMap[k] === undefined || settingsMap[k] === null ? '' : settingsMap[k]);
+    if (byKey[k]) {
+      updateRowById('Pengaturan', byKey[k].id, { nilai: val });
+    } else {
+      insertRow('Pengaturan', { kunci: k, nilai: val }, 'CFG');
+    }
+  }
 }
 
 function safeJsonParse(str, fallback) {

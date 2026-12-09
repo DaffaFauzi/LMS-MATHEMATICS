@@ -309,20 +309,7 @@ function adminGetSystemData(session) {
 }
 
 function adminSaveSettings(session, settingsMap) {
-  var existing = readSheet('Pengaturan', true);
-  var byKey = {};
-  for (var i = 0; i < existing.length; i++) {
-    byKey[existing[i].kunci] = existing[i];
-  }
-  for (var k in settingsMap) {
-    if (!Object.prototype.hasOwnProperty.call(settingsMap, k)) continue;
-    var val = String(settingsMap[k] === undefined ? '' : settingsMap[k]);
-    if (byKey[k]) {
-      updateRowById('Pengaturan', byKey[k].id, { nilai: val });
-    } else {
-      insertRow('Pengaturan', { kunci: k, nilai: val }, 'CFG');
-    }
-  }
+  upsertPengaturanMap(settingsMap);
   writeLog(session.user, 'ADMIN_SAVE_SETTINGS', 'Pengaturan', settingsMap);
   return { ok: true };
 }

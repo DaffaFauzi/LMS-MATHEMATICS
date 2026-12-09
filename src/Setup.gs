@@ -111,6 +111,34 @@ function setupDatabase() {
     ], 'ANN');
   }
 
+  // 9. Seed topik awal Forum Diskusi (tanpa menambah jumlah sheet inti)
+  if (readSheet('Diskusi', true).length === 0) {
+    insertRowsBatch('Diskusi', [
+      {
+        id: 'DSK-1',
+        kelas_id: 'KLS-3A',
+        bab_no: 1,
+        penulis_id: 'USR-GURU1',
+        penulis_nama: 'Ibu Sari Wulandari, S.Pd.',
+        penulis_role: 'guru',
+        parent_id: '',
+        judul: 'Tanya Jawab Bab 1: Nilai Tempat Ratusan, Puluhan, dan Satuan',
+        isi: 'Halo anak-anak Kelas 3A! Jika ada soal bilangan cacah sampai 1.000 atau penjumlahan susun pendek yang masih membingungkan, silakan tanya dan diskusikan di sini ya.'
+      },
+      {
+        id: 'DSK-2',
+        kelas_id: 'KLS-3A',
+        bab_no: 1,
+        penulis_id: 'USR-SISWA1',
+        penulis_nama: 'Alya Putri',
+        penulis_role: 'siswa',
+        parent_id: 'DSK-1',
+        judul: '',
+        isi: 'Baik Bu Sari! Saya sudah memahami nilai tempat 345 = 3 ratusan + 4 puluhan + 5 satuan. Terima kasih penjelasannya!'
+      }
+    ], 'DSK');
+  }
+
   return {
     ok: true,
     spreadsheetId: ss.getId(),

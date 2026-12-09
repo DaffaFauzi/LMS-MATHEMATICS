@@ -20,7 +20,10 @@
     ttsActive: false,
     bankFilter: { bab: '', jenis: '', q: '', page: 1 },
     userFilter: { role: '', status: '', q: '' },
-    logFilter: { role: '', q: '' }
+    logFilter: { role: '', q: '' },
+    forumFilterBab: '',
+    _forumThreads: [],
+    _devProfile: null
   };
 
   // === Kamus & Lokalisasi Menyeluruh ===
@@ -782,6 +785,9 @@
       }
       html += '</div></div>';
 
+      APP._forumThreads = d.forumThreads || [];
+      html += '<div id="forumCardContainer" class="mt-2">' + renderForumCardInner() + '</div>';
+
       if (d.announcements && d.announcements.length) {
         html += '<div class="card mt-2"><h3>' + esc(t('s_latest_ann')) + '</h3>';
         d.announcements.forEach(function (a) {
@@ -793,6 +799,177 @@
 
       document.getElementById('siswaMain').innerHTML = html;
     });
+  }
+
+  // === Forum Diskusi Kelas (Siswa, Guru, Admin) ===
+  function roleBadgeHtml(role) {
+    var r = String(role || 'siswa').toLowerCase();
+    var cls = r === 'admin' ? 'pill-purple' : (r === 'guru' ? 'pill-success' : '');
+    return '<span class="pill small ' + cls + '">' + esc(t('role_' + r)) + '</span>';
+  }
+
+  function forumBabLabel(babNo) {
+    var n = Number(babNo || 0);
+    return n >= 1 && n <= 5 ? t('bab_n', { n: n }) : t('forum_general');
+  }
+
+  function renderForumCardInner() {
+    var all = APP._forumThreads || [];
+    var fBab = String(APP.forumFilterBab === undefined ? '' : APP.forumFilterBab);
+    var filtered = all.filter(function (th) {
+      if (fBab === '') return true;
+      return String(Number(th.bab_no || 0)) === fBab;
+    });
+
+    var filterBtns = [
+      { v: '', label: t('forum_all_topics') },
+      { v: '0', label: t('forum_general') }
+    ];
+    for (var b = 1; b <= 5; b++) {
+      filterBtns.push({ v: String(b), label: t('bab_n', { n: b }) });
+    }
+
+    var html = '<div class="card" style="border-left:5px solid var(--primary);">' +
+      '<div class="flex justify-between items-center flex-wrap gap-1 mb-1">' +
+        '<div>' +
+          '<h3 style="margin:0;display:flex;align-items:center;gap:8px;"><svg width="20" height="20"><use href="#ic-chat"></use></svg> ' + esc(t('forum_title')) + '</h3>' +
+          '<div class="small muted">' + esc(t('forum_sub')) + '</div>' +
+        '</div>' +
+        '<button class="btn btn-sm" onclick="openNewForumTopicModal()">' + esc(t('forum_new_btn')) + '</button>' +
+      '</div>' +
+      '<div class="flex flex-wrap gap-1 mb-2">' +
+        filterBtns.map(function (fb) {
+          return '<button class="btn btn-sm ' + (fBab === fb.v ? '' : 'btn-outline') + '" onclick="setForumBabFilter(\'' + fb.v + '\')">' + esc(fb.label) + '</button>';
+        }).join('') +
+      '</div>';
+
+    if (!filtered.length) {
+      html += '<div class="card-soft muted">' + esc(t('forum_empty')) + '</div>';
+    } else {
+      filtered.slice(0, 8).forEach(function (th) {
+        var canDel = APP.user && (String(th.penulis_id) === String(APP.user.id) || APP.user.role !== 'siswa');
+        var snip = String(th.isi || '');
+        if (snip.length > 160) snip = snip.slice(0, 160) + '...';
+        html += '<div class="forum-thread-card">' +
+          '<div class="flex justify-between items-start flex-wrap gap-1 mb-1">' +
+            '<div class="flex items-center flex-wrap gap-1">' +
+              '<span class="pill small">' + esc(forumBabLabel(th.bab_no)) + '</span>' +
+              roleBadgeHtml(th.penulis_role) +
+              '<strong>' + esc(th.penulis_nama) + '</strong>' +
+              '<span class="small muted">• ' + esc(formatDateShort(th.dibuat_pada)) + '</span>' +
+            '</div>' +
+            '<span class="pill small">' + esc(t('forum_replies_count', { n: th.jumlah_balasan || 0 })) + '</span>' +
+          '</div>' +
+          '<div style="font-weight:800;margin-bottom:4px;">' + esc(th.judul) + '</div>' +
+          '<div class="small muted mb-1">' + esc(snip) + '</div>' +
+          '<div class="flex flex-wrap gap-1">' +
+            '<button class="btn btn-sm btn-outline" onclick="openForumThreadModal(\'' + esc(th.id) + '\')">' + esc(t('forum_open_reply')) + '</button>' +
+            (canDel ? '<button class="btn btn-sm btn-danger" onclick="deleteForumPostUi(\'' + esc(th.id) + '\',\'\')">' + esc(t('btn_delete')) + '</button>' : '') +
+          '</div>' +
+        '</div>';
+      });
+    }
+    html += '</div>';
+    return html;
+  }
+
+  function setForumBabFilter(babVal) {
+    APP.forumFilterBab = String(babVal || '');
+    var el = document.getElementById('forumCardContainer');
+    if (el) el.innerHTML = renderForumCardInner();
+  }
+
+  function refreshForumCache(reopenThreadId) {
+    return gasCall('forum.list', {}, { silent: true }).then(function (threads) {
+      APP._forumThreads = threads || [];
+      var el = document.getElementById('forumCardContainer');
+      if (el) el.innerHTML = renderForumCardInner();
+      if (reopenThreadId) {
+        var found = APP._forumThreads.find(function (th) { return th.id === reopenThreadId; });
+        if (found) openForumThreadModal(reopenThreadId);
+        else closeModal();
+      }
+    });
+  }
+
+  function openNewForumTopicModal() {
+    var babOpts = '<option value="0">' + esc(t('forum_general')) + '</option>';
+    for (var b = 1; b <= 5; b++) {
+      var bObj = (APP.babList || []).find(function (x) { return Number(x.no) === b; });
+      babOpts += '<option value="' + b + '" ' + (String(APP.forumFilterBab) === String(b) ? 'selected' : '') + '>' + esc(t('bab_n', { n: b })) + (bObj ? ' — ' + esc(babTitle(b, bObj.judul)) : '') + '</option>';
+    }
+    openModal(
+      '<h3 style="display:flex;align-items:center;gap:8px;"><svg width="20" height="20"><use href="#ic-chat"></use></svg> ' + esc(t('forum_new_btn').replace('+ ', '')) + '</h3>' +
+      '<div class="form-group"><label class="form-label">' + esc(t('forum_topic_bab_lbl')) + '</label><select id="frmNewBab" class="form-control">' + babOpts + '</select></div>' +
+      '<div class="form-group"><label class="form-label">' + esc(t('forum_topic_title_lbl')) + '</label><input id="frmNewJudul" class="form-control" maxlength="140" placeholder="' + esc(t('forum_topic_title_ph')) + '"/></div>' +
+      '<div class="form-group"><label class="form-label">' + esc(t('forum_topic_body_lbl')) + '</label><textarea id="frmNewIsi" class="form-control" rows="4" maxlength="2000" placeholder="' + esc(t('forum_topic_body_ph')) + '"></textarea></div>' +
+      '<div class="flex justify-between mt-2"><button class="btn btn-outline" onclick="closeModal()">' + esc(t('btn_cancel')) + '</button>' +
+      '<button class="btn" onclick="submitNewForumTopic()">' + esc(t('forum_send_topic')) + '</button></div>'
+    );
+  }
+
+  function submitNewForumTopic() {
+    var babNo = Number(document.getElementById('frmNewBab').value || 0);
+    var judul = document.getElementById('frmNewJudul').value;
+    var isi = document.getElementById('frmNewIsi').value;
+    gasCall('forum.create', { bab_no: babNo, judul: judul, isi: isi }).then(function () {
+      closeModal();
+      showToast(t('forum_toast_topic'), 'success');
+      refreshForumCache();
+    });
+  }
+
+  function openForumThreadModal(threadId) {
+    var th = (APP._forumThreads || []).find(function (x) { return x.id === threadId; });
+    if (!th) return;
+    var replies = th.balasan || [];
+    var html = '<div class="flex justify-between items-start flex-wrap gap-1 mb-1">' +
+      '<div class="flex items-center flex-wrap gap-1"><span class="pill small">' + esc(forumBabLabel(th.bab_no)) + '</span>' + roleBadgeHtml(th.penulis_role) + '<strong>' + esc(th.penulis_nama) + '</strong><span class="small muted">• ' + esc(formatDateShort(th.dibuat_pada)) + '</span></div>' +
+      '<button class="btn btn-sm btn-outline" onclick="closeModal()">' + esc(t('btn_close')) + '</button>' +
+    '</div>' +
+    '<h3 class="mb-1">' + esc(th.judul) + '</h3>' +
+    '<div class="card-soft mb-2" style="white-space:pre-wrap;">' + esc(th.isi) + '</div>' +
+    '<h4 class="mb-1">' + esc(t('forum_replies_count', { n: replies.length })) + '</h4>';
+
+    if (!replies.length) {
+      html += '<p class="muted small mb-2">' + esc(t('forum_no_replies')) + '</p>';
+    } else {
+      html += '<div style="max-height:260px;overflow-y:auto;margin-bottom:12px;">';
+      replies.forEach(function (rep) {
+        var isStaffRep = rep.penulis_role === 'guru' || rep.penulis_role === 'admin';
+        var canDelRep = APP.user && (String(rep.penulis_id) === String(APP.user.id) || APP.user.role !== 'siswa');
+        html += '<div class="forum-reply-item ' + (isStaffRep ? 'forum-reply-guru' : '') + '">' +
+          '<div class="flex justify-between items-center flex-wrap gap-1 mb-1">' +
+            '<div class="flex items-center gap-1">' + roleBadgeHtml(rep.penulis_role) + '<strong>' + esc(rep.penulis_nama) + '</strong><span class="small muted">• ' + esc(formatDateShort(rep.dibuat_pada)) + '</span></div>' +
+            (canDelRep ? '<button class="btn btn-sm btn-danger" style="min-height:28px;padding:2px 8px;" onclick="deleteForumPostUi(\'' + esc(rep.id) + '\',\'' + esc(th.id) + '\')">' + esc(t('btn_delete')) + '</button>' : '') +
+          '</div>' +
+          '<div class="small" style="white-space:pre-wrap;">' + esc(rep.isi) + '</div>' +
+        '</div>';
+      });
+      html += '</div>';
+    }
+
+    html += '<div class="form-group mb-1"><label class="form-label">' + esc(t('forum_reply_lbl')) + '</label>' +
+      '<textarea id="frmReplyIsi" class="form-control" rows="3" maxlength="2000" placeholder="' + esc(t('forum_reply_ph')) + '"></textarea></div>' +
+      '<div class="flex justify-end gap-1"><button class="btn" onclick="sendForumReply(\'' + esc(th.id) + '\')">' + esc(t('forum_send_reply')) + '</button></div>';
+    openModal(html);
+  }
+
+  function sendForumReply(threadId) {
+    var isi = document.getElementById('frmReplyIsi').value;
+    gasCall('forum.create', { parent_id: threadId, isi: isi }).then(function () {
+      showToast(t('forum_toast_reply'), 'success');
+      refreshForumCache(threadId);
+    });
+  }
+
+  function deleteForumPostUi(postId, parentThreadId) {
+    showConfirmModal(t('forum_cfm_del_t'), t('forum_cfm_del_m'), t('btn_delete'), function () {
+      gasCall('forum.delete', { id: postId }).then(function () {
+        showToast(t('forum_toast_deleted'), 'info');
+        refreshForumCache(parentThreadId || null);
+      });
+    }, true);
   }
 
   function loadSiswaMateri(babFilter) {
@@ -1528,7 +1705,121 @@
         html += '<div class="card-soft mb-1"><strong>' + esc(disp.judul) + '</strong> <span class="small muted">(' + esc(a.tgl_publikasi) + ')</span><div class="small">' + esc(disp.isi) + '</div></div>';
       });
       html += '</div>';
+
+      APP._devProfile = d.devProfile || null;
+      html += renderDeveloperProfileCard(d.devProfile);
+
+      APP._forumThreads = d.forumThreads || [];
+      html += '<div id="forumCardContainer" class="mt-2">' + renderForumCardInner() + '</div>';
+
       document.getElementById('staffMain').innerHTML = html;
+    });
+  }
+
+  // === Profil Pengembang (Biografi + Foto) di Dashboard Guru/Admin ===
+  function renderDevPhotoHtml(fotoUrl, nama) {
+    var src = String(fotoUrl || '').trim();
+    if (!src || src === 'svg://dev_avatar') {
+      return '<svg width="100%" height="100%" style="display:block;"><use href="#dev-avatar"></use></svg>';
+    }
+    return '<img class="dev-photo-img" src="' + esc(src) + '" alt="' + esc(nama || t('dev_profile_title')) + '" onerror="this.style.display=\'none\';if(this.nextElementSibling)this.nextElementSibling.style.display=\'block\';"/>' +
+      '<svg width="100%" height="100%" style="display:none;"><use href="#dev-avatar"></use></svg>';
+  }
+
+  function renderDeveloperProfileCard(dev) {
+    dev = dev || {
+      nama: 'Tim Pengembang MathSmart',
+      peran: 'Pengembang Media & LMS Matematika SD',
+      instansi: 'Pendidikan Matematika / SD Negeri Harapan Bangsa',
+      email: 'pengembang@mathsmart.sch.id',
+      foto_url: 'svg://dev_avatar',
+      biografi: ''
+    };
+    return '<div class="card dev-profile-card mt-2" id="devProfileCard">' +
+      '<div class="flex justify-between items-center flex-wrap gap-1 mb-2">' +
+        '<div>' +
+          '<h3 style="margin:0;display:flex;align-items:center;gap:8px;"><svg width="20" height="20"><use href="#ic-user"></use></svg> ' + esc(t('dev_profile_title')) + '</h3>' +
+          '<div class="small muted">' + esc(t('dev_profile_sub')) + '</div>' +
+        '</div>' +
+        '<button class="btn btn-sm btn-outline" onclick="openEditDevProfileModal()">' + esc(t('dev_edit_btn')) + '</button>' +
+      '</div>' +
+      '<div class="dev-profile-wrap">' +
+        '<div class="dev-photo-box">' + renderDevPhotoHtml(dev.foto_url, dev.nama) + '</div>' +
+        '<div style="flex:1;min-width:230px;">' +
+          '<h3 style="margin:0 0 4px;">' + esc(dev.nama) + '</h3>' +
+          '<div class="flex flex-wrap gap-1 mb-1">' +
+            (dev.peran ? '<span class="pill">' + esc(dev.peran) + '</span>' : '') +
+            (dev.instansi ? '<span class="pill pill-purple">' + esc(dev.instansi) + '</span>' : '') +
+          '</div>' +
+          (dev.email ? '<div class="small muted mb-1">' + esc(dev.email) + '</div>' : '') +
+          '<div class="card-soft mt-1">' +
+            '<div class="small" style="font-weight:800;margin-bottom:4px;">' + esc(t('dev_bio_lbl')) + '</div>' +
+            '<div class="small" style="white-space:pre-wrap;line-height:1.6;">' + esc(dev.biografi) + '</div>' +
+          '</div>' +
+        '</div>' +
+      '</div>' +
+    '</div>';
+  }
+
+  function openEditDevProfileModal() {
+    var dev = APP._devProfile || {};
+    openModal(
+      '<h3 style="display:flex;align-items:center;gap:8px;"><svg width="20" height="20"><use href="#ic-user"></use></svg> ' + esc(t('dev_edit_btn')) + '</h3>' +
+      '<div class="flex items-center gap-2 mb-2">' +
+        '<div class="dev-photo-box" id="devEditPhotoPreview" style="width:84px;height:84px;">' + renderDevPhotoHtml(dev.foto_url, dev.nama) + '</div>' +
+        '<div style="flex:1;min-width:200px;">' +
+          '<label class="form-label">' + esc(t('dev_photo_lbl')) + '</label>' +
+          '<input id="devFotoUrl" class="form-control mb-1" value="' + esc(dev.foto_url || 'svg://dev_avatar') + '" oninput="previewDevPhotoInput()"/>' +
+          '<div class="flex flex-wrap gap-1">' +
+            '<label class="btn btn-sm btn-outline">' + esc(t('dev_photo_upload')) + '<input type="file" accept="image/*" style="display:none;" onchange="uploadImageOrPdf(this,\'profil\',function(r){document.getElementById(\'devFotoUrl\').value=r.url;previewDevPhotoInput();})"/></label>' +
+            '<button type="button" class="btn btn-sm btn-outline" onclick="resetDevPhotoDefault()">' + esc(t('dev_photo_reset')) + '</button>' +
+          '</div>' +
+        '</div>' +
+      '</div>' +
+      '<div class="grid grid-2">' +
+        '<div class="form-group"><label class="form-label">' + esc(t('dev_name_lbl')) + '</label><input id="devNama" class="form-control" maxlength="120" value="' + esc(dev.nama || '') + '"/></div>' +
+        '<div class="form-group"><label class="form-label">' + esc(t('dev_role_lbl')) + '</label><input id="devPeran" class="form-control" maxlength="160" value="' + esc(dev.peran || '') + '"/></div>' +
+      '</div>' +
+      '<div class="grid grid-2">' +
+        '<div class="form-group"><label class="form-label">' + esc(t('dev_inst_lbl')) + '</label><input id="devInstansi" class="form-control" maxlength="160" value="' + esc(dev.instansi || '') + '"/></div>' +
+        '<div class="form-group"><label class="form-label">' + esc(t('dev_email_lbl')) + '</label><input id="devEmail" class="form-control" maxlength="120" value="' + esc(dev.email || '') + '"/></div>' +
+      '</div>' +
+      '<div class="form-group"><label class="form-label">' + esc(t('dev_bio_lbl')) + '</label><textarea id="devBio" class="form-control" rows="4" maxlength="2000">' + esc(dev.biografi || '') + '</textarea></div>' +
+      '<div class="flex justify-between mt-2"><button class="btn btn-outline" onclick="closeModal()">' + esc(t('btn_cancel')) + '</button>' +
+      '<button class="btn" onclick="saveDeveloperProfile()">' + esc(t('btn_save')) + '</button></div>'
+    );
+  }
+
+  function previewDevPhotoInput() {
+    var url = document.getElementById('devFotoUrl').value;
+    var nama = document.getElementById('devNama') ? document.getElementById('devNama').value : '';
+    var box = document.getElementById('devEditPhotoPreview');
+    if (box) box.innerHTML = renderDevPhotoHtml(url, nama);
+  }
+
+  function resetDevPhotoDefault() {
+    var inp = document.getElementById('devFotoUrl');
+    if (inp) {
+      inp.value = 'svg://dev_avatar';
+      previewDevPhotoInput();
+    }
+  }
+
+  function saveDeveloperProfile() {
+    gasCall('guru.saveDevProfile', {
+      nama: document.getElementById('devNama').value,
+      peran: document.getElementById('devPeran').value,
+      instansi: document.getElementById('devInstansi').value,
+      email: document.getElementById('devEmail').value,
+      foto_url: document.getElementById('devFotoUrl').value,
+      biografi: document.getElementById('devBio').value
+    }).then(function (updated) {
+      APP._devProfile = updated;
+      closeModal();
+      showToast(t('dev_toast_saved'), 'success');
+      var card = document.getElementById('devProfileCard');
+      if (card) card.outerHTML = renderDeveloperProfileCard(updated);
+      else loadStaffDashboard();
     });
   }
 
