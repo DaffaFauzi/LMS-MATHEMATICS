@@ -2005,7 +2005,8 @@
     var html = '<div class="book-bab-bar">' +
       '<div class="flex flex-wrap gap-1">' +
         babs.map(function (b) {
-          return '<button class="btn btn-sm ' + (b.no === babNo ? '' : 'btn-outline') + '" onclick="loadSiswaMateri(' + b.no + ')">' + esc(t('bab_n', { n: b.no })) + ': ' + esc(babTitle(b.no, b.judul)) + '</button>';
+          var fullTit = t('bab_n', { n: b.no }) + ': ' + babTitle(b.no, b.judul);
+          return '<button class="btn btn-sm ' + (b.no === babNo ? '' : 'btn-outline') + '" title="' + esc(fullTit) + '" onclick="loadSiswaMateri(' + b.no + ')">' + esc(t('bab_n', { n: b.no })) + '</button>';
         }).join('') +
       '</div>' +
       '<div class="flex flex-wrap gap-1">' +
@@ -2142,8 +2143,8 @@
       var curHtml = '';
       var curText = '';
       var curChars = 0;
-      var maxCharsFirst = mat.gambar_url ? 340 : 500;
-      var maxCharsNormal = 520;
+      var maxCharsFirst = mat.gambar_url ? 200 : 280;
+      var maxCharsNormal = 340;
 
       blocks.forEach(function (blk, idx) {
         var limit = chunks.length === 0 ? maxCharsFirst : maxCharsNormal;
@@ -2205,9 +2206,10 @@
       '<div class="book-toc-list" onclick="event.stopPropagation();">' +
       list.map(function (mat, idx) {
         var pgTarget = startPageMap[String(mat.id)] || 2;
-        var mark = mat.selesai ? '✓' : (idx + 1) + '.';
+        var cleanTitle = String(mat.judul || '').replace(/^\d+\.\s*/, '');
+        var mark = mat.selesai ? '✓ ' + (idx + 1) + '.' : (idx + 1) + '.';
         return '<button type="button" class="book-toc-item" onclick="flipBookToPage(' + pgTarget + ',false)">' +
-          '<span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">' + esc(mark + ' ' + mat.judul) + '</span>' +
+          '<span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">' + esc(mark + ' ' + cleanTitle) + '</span>' +
           '<span style="opacity:.85;flex-shrink:0;">Hal. ' + (pgTarget + 1) + '</span>' +
         '</button>';
       }).join('') +
@@ -2250,10 +2252,10 @@
     var wrapWidth = (host.parentElement && host.parentElement.clientWidth) ? host.parentElement.clientWidth : 800;
     var isMobile = wrapWidth < 680;
     var topEl = document.querySelector('.siswa-sticky-top');
-    var topH = topEl ? topEl.getBoundingClientRect().height : 122;
-    var availH = Math.max(270, window.innerHeight - topH - 182);
-    var pageH = isMobile ? 380 : Math.max(270, Math.min(400, availH));
-    var pageW = isMobile ? Math.max(260, Math.min(390, wrapWidth - 16)) : Math.min(Math.floor((wrapWidth - 36) / 2), Math.round(pageH * 0.9));
+    var topH = topEl ? topEl.getBoundingClientRect().height : 120;
+    var availH = Math.max(330, window.innerHeight - topH - 148);
+    var pageH = isMobile ? 390 : Math.max(330, Math.min(460, availH));
+    var pageW = isMobile ? Math.max(260, Math.min(400, wrapWidth - 16)) : Math.min(540, Math.floor((wrapWidth - 24) / 2));
     var initIdx = Math.max(0, Math.min(pages.length - 1, Number(startPage || 0)));
 
     APP._bookState = {

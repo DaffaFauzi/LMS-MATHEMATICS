@@ -1426,7 +1426,7 @@
     background: var(--surface);
     border: 1px solid var(--border);
     border-radius: 18px;
-    padding: 10px 14px 12px;
+    padding: 8px 12px 10px;
     box-shadow: 0 12px 32px rgba(15, 23, 42, 0.08);
     animation: bookFadeIn 0.35s ease;
   }
@@ -1455,20 +1455,20 @@
   .book-toc-list {
     display: flex;
     flex-direction: column;
-    gap: 6px;
-    margin-top: 8px;
+    gap: 5px;
+    margin-top: 6px;
   }
   .book-toc-item {
     display: flex;
     align-items: center;
     justify-content: space-between;
     gap: 8px;
-    padding: 7px 10px;
-    border-radius: 10px;
+    padding: 6px 10px;
+    border-radius: 9px;
     background: rgba(255, 255, 255, 0.14);
     border: 1px solid rgba(255, 255, 255, 0.24);
     color: #fff;
-    font-size: 0.82rem;
+    font-size: 0.78rem;
     font-weight: 700;
     text-align: left;
     cursor: pointer;
@@ -1523,7 +1523,7 @@
   }
   .book-page-inner {
     height: 100%;
-    padding: 12px 16px 10px;
+    padding: 14px 22px 12px;
     display: flex;
     flex-direction: column;
     justify-content: space-between;
@@ -1532,14 +1532,14 @@
   }
   .book-page-header {
     text-align: center;
-    font-size: 0.7rem;
+    font-size: 0.72rem;
     font-weight: 800;
     letter-spacing: 0.08em;
     text-transform: uppercase;
     color: #64748b;
     padding-bottom: 6px;
     border-bottom: 1px solid rgba(100, 116, 139, 0.22);
-    margin-bottom: 8px;
+    margin-bottom: 10px;
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -1548,9 +1548,16 @@
   .book-page-body {
     flex: 1 1 auto;
     overflow-y: auto;
-    font-size: 0.88rem;
-    line-height: 1.52;
+    overflow-x: hidden;
+    word-wrap: break-word;
+    font-size: 0.92rem;
+    line-height: 1.58;
     padding-right: 4px;
+    scrollbar-width: thin;
+  }
+  .book-page-body * {
+    max-width: 100%;
+    box-sizing: border-box;
   }
   .book-page-body h2, .book-page-body h3, .book-page-body h4 {
     margin: 8px 0 6px;
