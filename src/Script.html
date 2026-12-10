@@ -1970,151 +1970,143 @@
     }, true);
   }
 
-  function loadSiswaMateri(babFilter) {
-    APP.activeSiswaParam = babFilter || null;
-    document.getElementById('siswaMain').innerHTML = renderSkeletonHtml(4);
-    gasCall('siswa.getMateriList', { babNo: babFilter || null }, { silent: true }).then(function (d) {
-      var activeBab = babFilter ? Number(babFilter) : 1;
-      var curBab = d.babs.find(function (b) { return b.no === activeBab; }) || d.babs[0];
-      var html = '<div class="page-toolbar-card">' +
-        '<div class="flex flex-wrap gap-1">' +
-          d.babs.map(function (b) {
-            return '<button class="btn btn-sm ' + (b.no === activeBab ? '' : 'btn-outline') + '" onclick="loadSiswaMateri(' + b.no + ')">' + esc(t('bab_n', { n: b.no })) + ': ' + esc(babTitle(b.no, b.judul)) + '</button>';
-          }).join('') +
-        '</div>' +
-        '<button type="button" class="btn btn-sm btn-outline" onclick="openMathLabModal()">' + esc(t('math_lab_btn')) + '</button>' +
-      '</div>';
-
-      var babMats = d.materi.filter(function (m) { return !curBab || m.bab_no === curBab.no; });
-      if (curBab) {
-        html += '<div class="card mb-2" style="border-left:5px solid var(--primary);">' +
-          '<div class="flex justify-between items-center flex-wrap gap-1">' +
-            '<div><span class="pill">' + esc(t('bab_n', { n: curBab.no })) + '</span><h2 style="margin-top:6px;">' + esc(babTitle(curBab.no, curBab.judul)) + '</h2></div>' +
-            (babMats.length ? '<button class="btn" onclick="openSiswaView(\'materiDetail\',\'' + esc(babMats[0].id) + '\')">' + esc(t('book_open_bab', { n: curBab.no })) + '</button>' : '') +
-          '</div>' +
-          '<div class="grid grid-2 mt-1">' +
-            '<div class="card-soft"><strong>' + esc(t('s_bab_identity')) + '</strong><div class="small mt-1">' +
-              Object.keys(curBab.identitas || {}).map(function (k) {
-                return '<div><strong>' + esc(identitasKeyLabel(k)) + ':</strong> ' + esc(curBab.identitas[k]) + '</div>';
-              }).join('') +
-            '</div></div>' +
-            '<div class="card-soft"><strong>' + esc(t('s_bab_goals')) + '</strong><ul class="small" style="margin:6px 0 0 18px;padding:0;">' +
-              (curBab.tujuan || []).map(function (tj) { return '<li>' + esc(tj) + '</li>'; }).join('') +
-            '</ul></div>' +
-          '</div>' +
-        '</div>';
-      }
-
-      html += '<div class="grid grid-2">';
-      babMats.forEach(function (m) {
-        html += '<div class="card flex flex-wrap justify-between items-center gap-1">' +
-          '<div style="flex:1;min-width:200px;">' +
-            '<div class="flex items-center gap-1 mb-1">' +
-              (m.selesai ? '<span class="pill pill-success">' + esc(t('s_done_badge')) + '</span>' : '<span class="pill pill-muted">' + esc(t('s_not_done_badge')) + '</span>') +
-              (m.video_url ? '<span class="pill pill-purple">' + esc(t('s_badge_video')) + '</span>' : '') +
-              (m.pdf_url ? '<span class="pill pill-warn">' + esc(t('s_badge_pdf')) + '</span>' : '') +
-            '</div>' +
-            '<h4>' + esc(m.judul) + '</h4>' +
-            '<p class="muted small" style="margin:0;">' + esc(m.deskripsi) + '</p>' +
-          '</div>' +
-          '<button class="btn" onclick="openSiswaView(\'materiDetail\',\'' + esc(m.id) + '\')">' + esc(t('s_read_materi')) + '</button>' +
-        '</div>';
-      });
-      html += '</div>';
-      document.getElementById('siswaMain').innerHTML = html;
-    });
-  }
-
-  function loadSiswaMateriDetail(materiId) {
-    APP.activeSiswaParam = materiId;
+  function loadSiswaMateri(babFilter, focusMateriId) {
+    var activeBab = babFilter ? Number(babFilter) : 1;
+    APP.activeSiswaParam = activeBab;
+    APP._activeBabNo = activeBab;
     stopSpeech();
     if (APP._bookState && APP._bookState.pageFlip) {
       try { APP._bookState.pageFlip.destroy(); } catch (e) {}
     }
     APP._bookState = null;
 
+    document.getElementById('siswaMain').innerHTML = renderSkeletonHtml(4);
+    gasCall('siswa.getMateriList', { babNo: activeBab }, { silent: true }).then(function (d) {
+      var curBab = d.babs.find(function (b) { return b.no === activeBab; }) || d.babs[0];
+      var babMats = (d.materi || []).filter(function (m) { return !curBab || Number(m.bab_no) === Number(curBab.no); })
+        .sort(function (a, b) { return Number(a.urutan) - Number(b.urutan); });
+
+      renderBabBookScreen(d.babs || [], curBab, babMats, focusMateriId || null);
+    });
+  }
+
+  function loadSiswaMateriDetail(materiId) {
+    APP.activeSiswaParam = materiId;
     gasCall('siswa.getMateriDetail', { materiId: materiId }).then(function (d) {
-      var m = d.materi;
-      APP._currentSpeakHtml = m.judul + '. ' + (m.isi_html || '');
-      var pages = buildMateriBookPages(d);
+      loadSiswaMateri(Number(d.materi.bab_no), materiId);
+    });
+  }
 
-      var html = '<div class="book-viewer-card">' +
-        '<div class="book-topbar">' +
-          '<div class="book-topbar-title">' +
-            '<button class="btn btn-outline btn-sm" onclick="openSiswaView(\'materi\',' + Number(m.bab_no) + ')">' + esc(t('s_back_bab', { n: Number(m.bab_no) })) + '</button>' +
-            '<span class="pill small">' + esc(t('bab_n', { n: Number(m.bab_no) })) + '</span>' +
-            '<h2>' + esc(m.judul) + '</h2>' +
-            (d.selesai ? '<span class="pill pill-success small">' + esc(t('s_done_badge')) + '</span>' : '') +
-          '</div>' +
-          '<div class="flex flex-wrap gap-1">' +
-            '<button class="btn btn-sm" onclick="openSiswaView(\'forum\',{babNo:' + Number(m.bab_no) + ',materiId:\'' + esc(m.id) + '\'})"><svg width="16" height="16"><use href="#ic-chat"></use></svg> ' + esc(t('forum_subbab_open_siswa')) + '</button>' +
-            '<button id="btnTtsToggle" class="btn btn-outline btn-sm" onclick="toggleBookSpeech()">' + esc(t('btn_listen')) + '</button>' +
-          '</div>' +
-        '</div>';
+  function renderBabBookScreen(babs, curBab, babMats, focusMateriId) {
+    var babNo = curBab ? Number(curBab.no) : 1;
+    var firstMatId = babMats.length ? babMats[0].id : '';
+    APP._currentSpeakHtml = (curBab ? babTitle(babNo, curBab.judul) : '') + '. ' + babMats.map(function (m) { return m.judul; }).join('. ');
 
-      html += '<div class="book-stage-wrap"><div id="materiBookHost" class="book-flip-host">';
-      pages.forEach(function (pg, idx) {
-        var coverCls = pg.isCover ? ' book-cover' : '';
-        var density = pg.isCover ? ' data-density="hard"' : '';
-        html += '<div class="book-page' + coverCls + '" data-page-idx="' + idx + '"' + density + '>' +
-          '<div class="book-page-inner">' + pg.html + '</div>' +
-        '</div>';
-      });
-      html += '</div></div>';
+    var html = '<div class="book-bab-bar">' +
+      '<div class="flex flex-wrap gap-1">' +
+        babs.map(function (b) {
+          return '<button class="btn btn-sm ' + (b.no === babNo ? '' : 'btn-outline') + '" onclick="loadSiswaMateri(' + b.no + ')">' + esc(t('bab_n', { n: b.no })) + ': ' + esc(babTitle(b.no, b.judul)) + '</button>';
+        }).join('') +
+      '</div>' +
+      '<div class="flex flex-wrap gap-1">' +
+        '<button type="button" class="btn btn-sm btn-outline" onclick="openMathLabModal()">' + esc(t('math_lab_btn')) + '</button>' +
+        '<button class="btn btn-sm" onclick="openSiswaView(\'forum\',{babNo:' + babNo + ',materiId:\'' + esc(firstMatId) + '\'})"><svg width="16" height="16"><use href="#ic-chat"></use></svg> ' + esc(t('forum_subbab_open_siswa')) + '</button>' +
+        '<button id="btnTtsToggle" class="btn btn-outline btn-sm" onclick="toggleBookSpeech()">' + esc(t('btn_listen')) + '</button>' +
+      '</div>' +
+    '</div>';
 
-      html += '<div class="text-center"><div id="bookTtsBanner" class="book-tts-banner"></div></div>';
-      html += '<div class="book-controls">' +
-        '<button id="btnBookPrev" class="btn btn-outline btn-sm" onclick="flipBookStep(-1)">' + esc(t('book_prev_page')) + '</button>' +
-        '<span id="bookPageIndicator" class="book-page-indicator">' + esc(t('book_page_of', { cur: 1, total: pages.length })) + '</span>' +
-        '<button id="btnBookNext" class="btn btn-sm" onclick="flipBookStep(1)">' + esc(t('book_next_page')) + '</button>' +
-      '</div>';
-      html += '</div>';
-
+    if (!babMats.length) {
+      html += '<div class="card"><p class="muted">' + esc(t('s_no_materi')) + '</p></div>';
       document.getElementById('siswaMain').innerHTML = html;
-      initMateriFlipBook(pages, d._targetStartPage || 0);
+      return;
+    }
+
+    var bookData = {
+      bab: curBab,
+      babMateri: babMats,
+      materi: babMats.find(function (x) { return String(x.id) === String(focusMateriId); }) || babMats[0],
+      focusMateriId: focusMateriId || null
+    };
+    var pages = buildMateriBookPages(bookData);
+
+    html += '<div class="book-viewer-card">' +
+      '<div class="book-stage-wrap"><div id="materiBookHost" class="book-flip-host">';
+    pages.forEach(function (pg, idx) {
+      var coverCls = pg.isCover ? ' book-cover' : '';
+      var density = pg.isCover ? ' data-density="hard"' : '';
+      html += '<div class="book-page' + coverCls + '" data-page-idx="' + idx + '"' + density + '>' +
+        '<div class="book-page-inner">' + pg.html + '</div>' +
+      '</div>';
+    });
+    html += '</div></div>';
+
+    html += '<div class="text-center"><div id="bookTtsBanner" class="book-tts-banner"></div></div>';
+    html += '<div class="book-controls">' +
+      '<button id="btnBookPrev" class="btn btn-outline btn-sm" onclick="flipBookStep(-1)">' + esc(t('book_prev_page')) + '</button>' +
+      '<span id="bookPageIndicator" class="book-page-indicator">' + esc(t('book_page_of', { cur: 1, total: pages.length })) + '</span>' +
+      '<button id="btnBookNext" class="btn btn-sm" onclick="flipBookStep(1)">' + esc(t('book_next_page')) + '</button>' +
+    '</div>';
+    html += '</div>';
+
+    document.getElementById('siswaMain').innerHTML = html;
+    initMateriFlipBook(pages, bookData._targetStartPage || 0);
+  }
+
+  function buildBookVideoStageHtml(v) {
+    if (!v) return '';
+    if (v.youtubeId) {
+      return '<div class="small" style="font-weight:700;margin-bottom:4px;opacity:.95;">🎬 ' + esc(v.judul) + '</div>' +
+        '<div class="book-video-box"><iframe src="https://www.youtube.com/embed/' + esc(v.youtubeId) + '" allowfullscreen></iframe></div>';
+    }
+    return '<div class="small" style="font-weight:700;margin-bottom:6px;opacity:.95;">🎬 ' + esc(v.judul) + '</div>' +
+      '<a class="btn btn-sm btn-cover-ghost" target="_blank" rel="noopener" href="' + esc(v.video_url) + '">' + esc(t('book_open_video')) + '</a>';
+  }
+
+  function switchBookCoverVideo(idx) {
+    var list = APP._bookCoverVideos || [];
+    if (!list[idx]) return;
+    var stage = document.getElementById('bookFrontVideoStage');
+    if (stage) stage.innerHTML = buildBookVideoStageHtml(list[idx]);
+    var tabs = document.querySelectorAll('#bookVideoTabs .book-video-tab');
+    Array.prototype.forEach.call(tabs, function (el, i) {
+      el.classList.toggle('active', i === idx);
     });
   }
 
   function buildMateriBookPages(d) {
     var m = d.materi;
     var babNo = Number(m.bab_no);
-    var babTitle = (d.bab && d.bab.judul) ? d.bab.judul : t('bab_n', { n: babNo });
-    var list = (d.babMateri && d.babMateri.length) ? d.babMateri : [Object.assign({}, m, { youtubeId: d.youtubeId, selesai: d.selesai })];
+    var babTitle = (d.bab && d.bab.judul) ? babTitle(babNo, d.bab.judul) : t('bab_n', { n: babNo });
+    var list = (d.babMateri && d.babMateri.length) ? d.babMateri : [m];
     var pages = [];
 
-    // Halaman 1: Sampul Depan Buku Bab & Video Pembelajaran
-    var firstVideoYt = d.youtubeId || '';
-    var firstVideoUrl = m.video_url || '';
-    if (!firstVideoYt && !firstVideoUrl) {
-      for (var v = 0; v < list.length; v++) {
-        if (list[v].youtubeId || list[v].video_url) {
-          firstVideoYt = list[v].youtubeId || '';
-          firstVideoUrl = list[v].video_url || '';
-          break;
-        }
-      }
-    }
+    // Kumpulkan semua video dari setiap materi di Bab ini untuk ditampilkan di halaman depan
+    var videoMats = list.filter(function (item) { return Boolean(item.youtubeId || item.video_url); });
+    APP._bookCoverVideos = videoMats;
 
     var coverBody = '<div class="book-cover-badge">' + esc(t('book_badge')) + '</div>' +
       '<div class="book-cover-title">' + esc(t('bab_n', { n: babNo }) + ': ' + babTitle) + '</div>' +
       '<div class="book-cover-sub">' + esc(list.length + ' Materi Pembahasan') + '</div>';
 
-    if (firstVideoYt) {
-      coverBody += '<div class="small" style="font-weight:700;margin-bottom:4px;opacity:.92;">🎬 ' + esc(t('book_video_label')) + '</div>' +
-        '<div class="book-video-box" onclick="event.stopPropagation();">' +
-          '<iframe src="https://www.youtube.com/embed/' + esc(firstVideoYt) + '" allowfullscreen></iframe>' +
+    if (videoMats.length) {
+      if (videoMats.length > 1) {
+        coverBody += '<div id="bookVideoTabs" class="book-video-tabs" onclick="event.stopPropagation();">' +
+          videoMats.map(function (vm, idx) {
+            return '<button type="button" class="book-video-tab' + (idx === 0 ? ' active' : '') + '" onclick="switchBookCoverVideo(' + idx + ')">🎬 ' + esc(vm.judul.slice(0, 26)) + '</button>';
+          }).join('') +
         '</div>';
-    } else if (firstVideoUrl) {
-      coverBody += '<div class="book-cover-actions" onclick="event.stopPropagation();">' +
-        '<a class="btn btn-sm btn-cover-ghost" target="_blank" rel="noopener" href="' + esc(firstVideoUrl) + '">' + esc(t('book_open_video')) + '</a>' +
-      '</div>';
+      }
+      coverBody += '<div id="bookFrontVideoStage" onclick="event.stopPropagation();">' + buildBookVideoStageHtml(videoMats[0]) + '</div>';
     } else {
       coverBody += '<p style="opacity:.9;font-size:.86rem;margin-top:8px;">' + esc(t('book_no_video')) + '</p>';
     }
 
-    if (m.pdf_url) {
+    var pdfMats = list.filter(function (item) { return Boolean(item.pdf_url); });
+    if (pdfMats.length) {
       coverBody += '<div class="book-cover-actions" onclick="event.stopPropagation();">' +
-        '<a class="btn btn-sm btn-cover-ghost" target="_blank" rel="noopener" href="' + esc(m.pdf_url) + '">' + esc(t('s_open_pdf')) + '</a>' +
+        pdfMats.map(function (pm) {
+          return '<a class="btn btn-sm btn-cover-ghost" target="_blank" rel="noopener" href="' + esc(pm.pdf_url) + '">📄 ' + esc(pm.judul.slice(0, 24)) + '</a>';
+        }).join('') +
       '</div>';
     }
 
@@ -2126,7 +2118,7 @@
         '<div class="book-page-footer"><span>MathSmart</span><span>1</span></div>'
     });
 
-    // Halaman 2: Daftar Isi Materi dalam Bab ini
+    // Halaman 2: Daftar Isi Seluruh Materi di Bab ini
     var tocPageIdx = pages.length;
     pages.push({ isCover: true, speakText: '', html: '' });
 
@@ -2207,7 +2199,7 @@
       });
     });
 
-    // Isi Halaman Daftar Isi (halaman 2)
+    // Isi Halaman 2: Daftar Isi Materi Bab ini
     var tocHtml = '<div class="book-cover-badge">' + esc(t('bab_n', { n: babNo })) + '</div>' +
       '<div class="book-cover-title" style="font-size:1.1rem;margin-bottom:4px;">Daftar Materi (' + list.length + ')</div>' +
       '<div class="book-toc-list" onclick="event.stopPropagation();">' +
@@ -2229,33 +2221,26 @@
         '<div class="book-page-footer"><span>MathSmart</span><span>2</span></div>'
     };
 
-    // Halaman Terakhir: Rangkuman & Penyelesaian
+    // Halaman Terakhir: Ringkasan Progres Bab
     var lastNum = pages.length + 1;
-    var backActions = d.selesai
-      ? '<div class="pill pill-success" style="background:rgba(34,197,94,.22);color:#fff;border:1px solid rgba(255,255,255,.4);">' + esc(t('s_already_done_msg')) + '</div>'
-      : '<button class="btn btn-success btn-sm" onclick="event.stopPropagation();markMateriSelesai(\'' + esc(m.id) + '\')">' + esc(t('s_mark_done_btn')) + '</button>';
-
+    var doneCount = list.filter(function (x) { return x.selesai; }).length;
     pages.push({
       isCover: true,
-      speakText: t('book_back_cover_title') + '. ' + t('book_back_cover_desc'),
+      speakText: t('book_back_cover_title') + '. ' + doneCount + ' dari ' + list.length + ' materi selesai.',
       html: '<div class="book-page-header">' + esc(t('book_back_cover_title')) + '</div>' +
         '<div class="book-page-body" style="display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;gap:10px;">' +
           '<div style="font-size:2rem;">📘✨</div>' +
           '<div class="book-cover-title" style="margin:0;font-size:1.15rem;">' + esc(t('book_back_cover_title')) + '</div>' +
-          '<p style="opacity:.92;max-width:280px;font-size:.86rem;">' + esc(t('book_back_cover_desc')) + '</p>' +
-          '<div onclick="event.stopPropagation();">' + backActions + '</div>' +
+          '<p style="opacity:.92;max-width:280px;font-size:.86rem;">' + esc(doneCount + ' / ' + list.length + ' materi pada ' + t('bab_n', { n: babNo }) + ' sudah dipelajari.') + '</p>' +
           '<div class="book-cover-actions" style="justify-content:center;" onclick="event.stopPropagation();">' +
             '<button class="btn btn-sm btn-cover-ghost" onclick="openSiswaView(\'forum\',{babNo:' + babNo + ',materiId:\'' + esc(m.id) + '\'})">' + esc(t('forum_subbab_open_siswa')) + '</button>' +
-            '<button class="btn btn-sm btn-cover-ghost" onclick="openSiswaView(\'materi\',' + babNo + ')">' + esc(t('s_materi_list')) + '</button>' +
+            '<button class="btn btn-sm btn-cover-ghost" onclick="flipBookToPage(0,false)">' + esc(t('book_cover_title')) + '</button>' +
           '</div>' +
         '</div>' +
         '<div class="book-page-footer"><span>MathSmart</span><span>' + lastNum + '</span></div>'
     });
 
-    d._targetStartPage = (list.length > 1 && String(list[0].id) !== String(m.id))
-      ? (startPageMap[String(m.id)] || 0)
-      : 0;
-
+    d._targetStartPage = (d.focusMateriId && startPageMap[String(d.focusMateriId)]) ? startPageMap[String(d.focusMateriId)] : 0;
     return pages;
   }
 
@@ -2452,7 +2437,7 @@
       }
       if (r.newlyCompleted) launchCelebration();
       showToast(r.newlyCompleted ? t('s_toast_materi_new') : t('s_toast_materi_old'), 'success');
-      loadSiswaMateriDetail(materiId);
+      loadSiswaMateri(APP._activeBabNo || 1, materiId);
     });
   }
 

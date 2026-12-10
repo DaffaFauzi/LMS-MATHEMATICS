@@ -1659,6 +1659,43 @@
   .book-cover .btn-cover-ghost:hover {
     background: rgba(255, 255, 255, 0.28);
   }
+  .book-video-tabs {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-bottom: 6px;
+  }
+  .book-video-tab {
+    padding: 4px 10px;
+    border-radius: 999px;
+    border: 1px solid rgba(255, 255, 255, 0.35);
+    background: rgba(255, 255, 255, 0.14);
+    color: #fff;
+    font-size: 0.75rem;
+    font-weight: 700;
+    cursor: pointer;
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .book-video-tab.active {
+    background: #ffffff;
+    color: #0369a1;
+    border-color: #ffffff;
+  }
+  .book-bab-bar {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-bottom: 10px;
+    padding: 8px 12px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+  }
 
   /* Kontrol Navigasi Buku */
   .book-controls {

@@ -86,7 +86,9 @@ function siswaGetMateriList(session, babNo) {
       deskripsi: m.deskripsi,
       gambar_url: m.gambar_url || '',
       video_url: m.video_url || '',
+      youtubeId: parseYouTubeId(m.video_url),
       pdf_url: m.pdf_url || '',
+      isi_html: m.isi_html || '',
       tgl_publikasi: m.tgl_publikasi || '',
       selesai: Boolean(doneMap[m.id]),
       tanggal_selesai: doneMap[m.id] || ''
