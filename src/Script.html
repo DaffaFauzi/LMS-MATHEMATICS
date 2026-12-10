@@ -2076,7 +2076,7 @@
   function buildMateriBookPages(d) {
     var m = d.materi;
     var babNo = Number(m.bab_no);
-    var babTitle = (d.bab && d.bab.judul) ? babTitle(babNo, d.bab.judul) : t('bab_n', { n: babNo });
+    var babJudulText = (d.bab && d.bab.judul) ? babTitle(babNo, d.bab.judul) : t('bab_n', { n: babNo });
     var list = (d.babMateri && d.babMateri.length) ? d.babMateri : [m];
     var pages = [];
 
@@ -2085,7 +2085,7 @@
     APP._bookCoverVideos = videoMats;
 
     var coverBody = '<div class="book-cover-badge">' + esc(t('book_badge')) + '</div>' +
-      '<div class="book-cover-title">' + esc(t('bab_n', { n: babNo }) + ': ' + babTitle) + '</div>' +
+      '<div class="book-cover-title">' + esc(t('bab_n', { n: babNo }) + ': ' + babJudulText) + '</div>' +
       '<div class="book-cover-sub">' + esc(list.length + ' Materi Pembahasan') + '</div>';
 
     if (videoMats.length) {
@@ -2112,7 +2112,7 @@
 
     pages.push({
       isCover: true,
-      speakText: t('bab_n', { n: babNo }) + '. ' + babTitle,
+      speakText: t('bab_n', { n: babNo }) + '. ' + babJudulText,
       html: '<div class="book-page-header">' + esc(t('book_cover_title')) + '</div>' +
         '<div class="book-page-body">' + coverBody + '</div>' +
         '<div class="book-page-footer"><span>MathSmart</span><span>1</span></div>'
