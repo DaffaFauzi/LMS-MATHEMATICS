@@ -1985,9 +1985,13 @@
         '<button type="button" class="btn btn-sm btn-outline" onclick="openMathLabModal()">' + esc(t('math_lab_btn')) + '</button>' +
       '</div>';
 
+      var babMats = d.materi.filter(function (m) { return !curBab || m.bab_no === curBab.no; });
       if (curBab) {
         html += '<div class="card mb-2" style="border-left:5px solid var(--primary);">' +
-          '<div class="flex justify-between items-center flex-wrap gap-1"><div><span class="pill">' + esc(t('bab_n', { n: curBab.no })) + '</span><h2 style="margin-top:6px;">' + esc(babTitle(curBab.no, curBab.judul)) + '</h2></div></div>' +
+          '<div class="flex justify-between items-center flex-wrap gap-1">' +
+            '<div><span class="pill">' + esc(t('bab_n', { n: curBab.no })) + '</span><h2 style="margin-top:6px;">' + esc(babTitle(curBab.no, curBab.judul)) + '</h2></div>' +
+            (babMats.length ? '<button class="btn" onclick="openSiswaView(\'materiDetail\',\'' + esc(babMats[0].id) + '\')">' + esc(t('book_open_bab', { n: curBab.no })) + '</button>' : '') +
+          '</div>' +
           '<div class="grid grid-2 mt-1">' +
             '<div class="card-soft"><strong>' + esc(t('s_bab_identity')) + '</strong><div class="small mt-1">' +
               Object.keys(curBab.identitas || {}).map(function (k) {
@@ -2001,7 +2005,6 @@
         '</div>';
       }
 
-      var babMats = d.materi.filter(function (m) { return !curBab || m.bab_no === curBab.no; });
       html += '<div class="grid grid-2">';
       babMats.forEach(function (m) {
         html += '<div class="card flex flex-wrap justify-between items-center gap-1">' +
@@ -2076,22 +2079,34 @@
     var m = d.materi;
     var babNo = Number(m.bab_no);
     var babTitle = (d.bab && d.bab.judul) ? d.bab.judul : t('bab_n', { n: babNo });
-    var headerTitle = m.judul;
+    var list = (d.babMateri && d.babMateri.length) ? d.babMateri : [Object.assign({}, m, { youtubeId: d.youtubeId, selesai: d.selesai })];
     var pages = [];
 
-    // Halaman 1: Sampul Depan & Video Pembelajaran (khusus 1 materi ini)
-    var coverBody = '<div class="book-cover-badge">' + esc(t('book_badge')) + '</div>' +
-      '<div class="book-cover-title">' + esc(m.judul) + '</div>' +
-      '<div class="book-cover-sub">' + esc(t('bab_n', { n: babNo }) + ' — ' + babTitle) + '</div>';
+    // Halaman 1: Sampul Depan Buku Bab & Video Pembelajaran
+    var firstVideoYt = d.youtubeId || '';
+    var firstVideoUrl = m.video_url || '';
+    if (!firstVideoYt && !firstVideoUrl) {
+      for (var v = 0; v < list.length; v++) {
+        if (list[v].youtubeId || list[v].video_url) {
+          firstVideoYt = list[v].youtubeId || '';
+          firstVideoUrl = list[v].video_url || '';
+          break;
+        }
+      }
+    }
 
-    if (d.youtubeId) {
+    var coverBody = '<div class="book-cover-badge">' + esc(t('book_badge')) + '</div>' +
+      '<div class="book-cover-title">' + esc(t('bab_n', { n: babNo }) + ': ' + babTitle) + '</div>' +
+      '<div class="book-cover-sub">' + esc(list.length + ' Materi Pembahasan') + '</div>';
+
+    if (firstVideoYt) {
       coverBody += '<div class="small" style="font-weight:700;margin-bottom:4px;opacity:.92;">🎬 ' + esc(t('book_video_label')) + '</div>' +
         '<div class="book-video-box" onclick="event.stopPropagation();">' +
-          '<iframe src="https://www.youtube.com/embed/' + esc(d.youtubeId) + '" allowfullscreen></iframe>' +
+          '<iframe src="https://www.youtube.com/embed/' + esc(firstVideoYt) + '" allowfullscreen></iframe>' +
         '</div>';
-    } else if (m.video_url) {
+    } else if (firstVideoUrl) {
       coverBody += '<div class="book-cover-actions" onclick="event.stopPropagation();">' +
-        '<a class="btn btn-sm btn-cover-ghost" target="_blank" rel="noopener" href="' + esc(m.video_url) + '">' + esc(t('book_open_video')) + '</a>' +
+        '<a class="btn btn-sm btn-cover-ghost" target="_blank" rel="noopener" href="' + esc(firstVideoUrl) + '">' + esc(t('book_open_video')) + '</a>' +
       '</div>';
     } else {
       coverBody += '<p style="opacity:.9;font-size:.86rem;margin-top:8px;">' + esc(t('book_no_video')) + '</p>';
@@ -2105,138 +2120,116 @@
 
     pages.push({
       isCover: true,
-      speakText: m.judul + '. ' + t('bab_n', { n: babNo }) + ' ' + babTitle,
+      speakText: t('bab_n', { n: babNo }) + '. ' + babTitle,
       html: '<div class="book-page-header">' + esc(t('book_cover_title')) + '</div>' +
         '<div class="book-page-body">' + coverBody + '</div>' +
         '<div class="book-page-footer"><span>MathSmart</span><span>1</span></div>'
     });
 
-    // Halaman 2: Daftar Isi Bab di dalam buku materi ini (diisi setelah bab-bab terbentuk)
+    // Halaman 2: Daftar Isi Materi dalam Bab ini
     var tocPageIdx = pages.length;
     pages.push({ isCover: true, speakText: '', html: '' });
 
-    // Pecah isi_html materi ini menjadi Bab 1, Bab 2, Bab 3, dst.
-    var rendered = renderMathText(m.isi_html || '', true);
-    var tmp = document.createElement('div');
-    tmp.innerHTML = rendered;
-    var blocks = [];
-    Array.prototype.forEach.call(tmp.childNodes, function (node) {
-      if (node.nodeType === 1) {
-        blocks.push({
-          html: node.outerHTML,
-          text: (node.textContent || '').trim(),
-          tag: node.tagName,
-          cls: node.className || ''
-        });
-      } else if (node.nodeType === 3 && node.textContent.trim()) {
-        blocks.push({ html: '<p>' + esc(node.textContent.trim()) + '</p>', text: node.textContent.trim(), tag: 'P', cls: '' });
-      }
-    });
-
-    var sections = [];
-    var curSec = null;
-    var defaultLabels = APP.lang === 'en'
-      ? ['Introduction', 'Core Concept', 'Examples', 'Deepening', 'Important Notes']
-      : ['Pengenalan Materi', 'Pembahasan Utama', 'Contoh Soal', 'Pendalaman', 'Catatan Penting'];
-
-    blocks.forEach(function (blk) {
-      var isExplicitBreak = /^H[1-4]$/.test(blk.tag) || blk.cls.indexOf('ms-lead') >= 0 || blk.cls.indexOf('ms-note') >= 0;
-      if (!curSec || (isExplicitBreak && curSec.chars >= 120) || curSec.chars >= 430) {
-        var titleGuess = '';
-        if (/^H[1-4]$/.test(blk.tag) || blk.cls.indexOf('ms-lead') >= 0) {
-          titleGuess = blk.text.replace(/:$/, '').slice(0, 42);
-        } else if (blk.cls.indexOf('ms-note') >= 0) {
-          titleGuess = APP.lang === 'en' ? 'Important Notes' : 'Catatan Penting';
+    var startPageMap = {};
+    list.forEach(function (mat, mIdx) {
+      startPageMap[String(mat.id)] = pages.length;
+      var headerTitle = t('bab_n', { n: babNo }) + ' • ' + mat.judul;
+      var rendered = renderMathText(mat.isi_html || '', true);
+      var tmp = document.createElement('div');
+      tmp.innerHTML = rendered;
+      var blocks = [];
+      Array.prototype.forEach.call(tmp.childNodes, function (node) {
+        if (node.nodeType === 1) {
+          blocks.push({ html: node.outerHTML, text: (node.textContent || '').trim(), tag: node.tagName });
+        } else if (node.nodeType === 3 && node.textContent.trim()) {
+          blocks.push({ html: '<p>' + esc(node.textContent.trim()) + '</p>', text: node.textContent.trim(), tag: 'P' });
         }
-        curSec = {
-          title: titleGuess || defaultLabels[Math.min(sections.length, defaultLabels.length - 1)],
-          blocks: [],
-          chars: 0
-        };
-        sections.push(curSec);
-      }
-      curSec.blocks.push(blk);
-      curSec.chars += blk.text.length || 60;
-    });
-
-    if (!sections.length) {
-      sections.push({
-        title: defaultLabels[0],
-        blocks: [{ html: '<p>-</p>', text: '', tag: 'P', cls: '' }],
-        chars: 0
       });
-    }
 
-    var secStartMap = [];
-    sections.forEach(function (sec, sIdx) {
-      secStartMap.push({ title: sec.title, pageIdx: pages.length });
-      var babLabel = t('bab_n', { n: sIdx + 1 });
       var chunks = [];
-      var cHtml = '';
-      var cText = '';
-      var cChars = 0;
-      var limitFirst = (sIdx === 0 && m.gambar_url) ? 350 : 520;
+      var curHtml = '';
+      var curText = '';
+      var curChars = 0;
+      var maxCharsFirst = mat.gambar_url ? 340 : 500;
+      var maxCharsNormal = 520;
 
-      sec.blocks.forEach(function (blk, bIdx) {
-        var limit = chunks.length === 0 ? limitFirst : 540;
-        if (cChars > 0 && cChars + blk.text.length > limit) {
-          chunks.push({ html: cHtml, text: cText });
-          cHtml = '';
-          cText = '';
-          cChars = 0;
+      blocks.forEach(function (blk, idx) {
+        var limit = chunks.length === 0 ? maxCharsFirst : maxCharsNormal;
+        var isHeading = /^H[1-4]$/.test(blk.tag);
+        if (curChars > 0 && !isHeading && (curChars + blk.text.length > limit)) {
+          chunks.push({ html: curHtml, text: curText });
+          curHtml = '';
+          curText = '';
+          curChars = 0;
         }
-        cHtml += blk.html;
-        cText += (cText ? ' ' : '') + blk.text;
-        cChars += blk.text.length || 60;
-        if (cChars >= limit && bIdx < sec.blocks.length - 1) {
-          chunks.push({ html: cHtml, text: cText });
-          cHtml = '';
-          cText = '';
-          cChars = 0;
+        curHtml += blk.html;
+        curText += (curText ? ' ' : '') + blk.text;
+        curChars += blk.text.length || 60;
+
+        if (isHeading && idx < blocks.length - 1) return;
+        if (curChars >= limit && idx < blocks.length - 1) {
+          chunks.push({ html: curHtml, text: curText });
+          curHtml = '';
+          curText = '';
+          curChars = 0;
         }
       });
-      if (cHtml || chunks.length === 0) chunks.push({ html: cHtml || '<p>-</p>', text: cText });
+      if (curHtml || chunks.length === 0) {
+        chunks.push({ html: curHtml || '<p>-</p>', text: curText });
+      }
 
-      chunks.forEach(function (ch, cIdx) {
+      chunks.forEach(function (ch, idx) {
         var pageNum = pages.length + 1;
-        var babBanner = cIdx === 0
-          ? '<div style="margin-bottom:6px;"><span class="pill small">' + esc(babLabel) + '</span><h3 style="margin:4px 0 2px;">' + esc(sec.title) + '</h3></div>'
-          : '<div class="small muted" style="margin-bottom:6px;font-weight:700;">' + esc(babLabel + ' • ' + sec.title) + '</div>';
-        var imgBlock = (sIdx === 0 && cIdx === 0 && m.gambar_url)
-          ? '<div class="book-page-img" onclick="event.stopPropagation();">' + renderIllustrationHtml(m.gambar_url, m.judul, 145) + '</div>'
+        var titleBanner = idx === 0
+          ? '<div style="margin-bottom:6px;"><span class="pill small">' + esc(t('bab_n', { n: babNo })) + ' • Materi ' + (mIdx + 1) + '</span><h3 style="margin:4px 0 2px;">' + esc(mat.judul) + '</h3></div>'
+          : '';
+        var imgBlock = (idx === 0 && mat.gambar_url)
+          ? '<div class="book-page-img" onclick="event.stopPropagation();">' + renderIllustrationHtml(mat.gambar_url, mat.judul, 135) + '</div>'
+          : '';
+        var videoLink = (idx === 0 && mat.video_url)
+          ? '<div class="mb-1" onclick="event.stopPropagation();"><a class="btn btn-outline btn-sm" target="_blank" rel="noopener" href="' + esc(mat.video_url) + '">' + esc(t('book_open_video')) + '</a></div>'
+          : '';
+        var doneAction = (idx === chunks.length - 1)
+          ? '<div class="mt-2" onclick="event.stopPropagation();">' +
+              (mat.selesai
+                ? '<span class="pill pill-success small">' + esc(t('s_already_done_msg')) + '</span>'
+                : '<button class="btn btn-sm btn-success" onclick="markMateriSelesai(\'' + esc(mat.id) + '\')">' + esc(t('s_mark_done_btn')) + '</button>') +
+            '</div>'
           : '';
 
         pages.push({
           isCover: false,
-          speakText: (cIdx === 0 ? babLabel + '. ' + sec.title + '. ' : '') + ch.text,
+          speakText: (idx === 0 ? mat.judul + '. ' : '') + ch.text,
           html: '<div class="book-page-header">' + esc(headerTitle) + '</div>' +
-            '<div class="book-page-body">' + babBanner + imgBlock + ch.html + '</div>' +
-            '<div class="book-page-footer"><span>MathSmart • ' + esc(babLabel) + '</span><span>' + pageNum + '</span></div>'
+            '<div class="book-page-body">' + titleBanner + imgBlock + videoLink + ch.html + doneAction + '</div>' +
+            '<div class="book-page-footer"><span>MathSmart</span><span>' + pageNum + '</span></div>'
         });
       });
     });
 
-    // Isi Halaman 2: Daftar Isi Bab di dalam buku materi ini
+    // Isi Halaman Daftar Isi (halaman 2)
     var tocHtml = '<div class="book-cover-badge">' + esc(t('bab_n', { n: babNo })) + '</div>' +
-      '<div class="book-cover-title" style="font-size:1.12rem;margin-bottom:4px;">Daftar Isi Buku (' + sections.length + ' Bab)</div>' +
+      '<div class="book-cover-title" style="font-size:1.1rem;margin-bottom:4px;">Daftar Materi (' + list.length + ')</div>' +
       '<div class="book-toc-list" onclick="event.stopPropagation();">' +
-      secStartMap.map(function (item, idx) {
-        return '<button type="button" class="book-toc-item" onclick="flipBookToPage(' + item.pageIdx + ',false)">' +
-          '<span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">' + esc(t('bab_n', { n: idx + 1 }) + ': ' + item.title) + '</span>' +
-          '<span style="opacity:.85;flex-shrink:0;">Hal. ' + (item.pageIdx + 1) + '</span>' +
+      list.map(function (mat, idx) {
+        var pgTarget = startPageMap[String(mat.id)] || 2;
+        var mark = mat.selesai ? '✓' : (idx + 1) + '.';
+        return '<button type="button" class="book-toc-item" onclick="flipBookToPage(' + pgTarget + ',false)">' +
+          '<span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">' + esc(mark + ' ' + mat.judul) + '</span>' +
+          '<span style="opacity:.85;flex-shrink:0;">Hal. ' + (pgTarget + 1) + '</span>' +
         '</button>';
       }).join('') +
       '</div>';
 
     pages[tocPageIdx] = {
       isCover: true,
-      speakText: 'Daftar isi buku ' + m.judul + '. ' + secStartMap.map(function (s, idx) { return t('bab_n', { n: idx + 1 }) + ' ' + s.title; }).join('. '),
-      html: '<div class="book-page-header">' + esc(m.judul) + '</div>' +
+      speakText: 'Daftar materi ' + t('bab_n', { n: babNo }) + '. ' + list.map(function (mat) { return mat.judul; }).join('. '),
+      html: '<div class="book-page-header">' + esc(t('s_materi_list')) + '</div>' +
         '<div class="book-page-body">' + tocHtml + '</div>' +
         '<div class="book-page-footer"><span>MathSmart</span><span>2</span></div>'
     };
 
-    // Halaman Terakhir: Rangkuman & Penyelesaian materi ini
+    // Halaman Terakhir: Rangkuman & Penyelesaian
     var lastNum = pages.length + 1;
     var backActions = d.selesai
       ? '<div class="pill pill-success" style="background:rgba(34,197,94,.22);color:#fff;border:1px solid rgba(255,255,255,.4);">' + esc(t('s_already_done_msg')) + '</div>'
@@ -2259,7 +2252,10 @@
         '<div class="book-page-footer"><span>MathSmart</span><span>' + lastNum + '</span></div>'
     });
 
-    d._targetStartPage = 0;
+    d._targetStartPage = (list.length > 1 && String(list[0].id) !== String(m.id))
+      ? (startPageMap[String(m.id)] || 0)
+      : 0;
+
     return pages;
   }
 
@@ -2270,9 +2266,9 @@
     var isMobile = wrapWidth < 680;
     var topEl = document.querySelector('.siswa-sticky-top');
     var topH = topEl ? topEl.getBoundingClientRect().height : 122;
-    var availH = Math.max(290, window.innerHeight - topH - 148);
-    var pageH = isMobile ? 390 : Math.max(300, Math.min(440, availH));
-    var pageW = isMobile ? Math.max(260, Math.min(390, wrapWidth - 16)) : Math.min(Math.floor((wrapWidth - 36) / 2), Math.round(pageH * 0.94));
+    var availH = Math.max(270, window.innerHeight - topH - 182);
+    var pageH = isMobile ? 380 : Math.max(270, Math.min(400, availH));
+    var pageW = isMobile ? Math.max(260, Math.min(390, wrapWidth - 16)) : Math.min(Math.floor((wrapWidth - 36) / 2), Math.round(pageH * 0.9));
     var initIdx = Math.max(0, Math.min(pages.length - 1, Number(startPage || 0)));
 
     APP._bookState = {
@@ -2288,11 +2284,11 @@
         var pf = new window.St.PageFlip(host, {
           width: pageW,
           height: pageH,
-          size: 'stretch',
-          minWidth: 250,
-          maxWidth: 450,
-          minHeight: 280,
-          maxHeight: 460,
+          size: isMobile ? 'stretch' : 'fixed',
+          minWidth: 240,
+          maxWidth: pageW,
+          minHeight: 260,
+          maxHeight: pageH,
           maxShadowOpacity: 0.45,
           showCover: true,
           startPage: initIdx,
