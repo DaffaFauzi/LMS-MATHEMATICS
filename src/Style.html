@@ -1420,4 +1420,254 @@
     .theme-toggle-btn { padding: 5px 9px; font-size: 0.78rem; }
     .confirm-actions .btn { flex: 1; min-width: 110px; }
   }
+
+  /* === Buku Paket Interaktif (StPageFlip) === */
+  .book-viewer-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 20px;
+    padding: 18px 18px 20px;
+    box-shadow: 0 12px 32px rgba(15, 23, 42, 0.08);
+    animation: bookFadeIn 0.35s ease;
+  }
+  @keyframes bookFadeIn {
+    from { opacity: 0; transform: translateY(10px) scale(0.985); }
+    to { opacity: 1; transform: translateY(0) scale(1); }
+  }
+  .book-stage-wrap {
+    background: radial-gradient(circle at 50% 35%, rgba(56, 189, 248, 0.12), rgba(15, 23, 42, 0.06));
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 20px 14px;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    overflow: hidden;
+    min-height: 460px;
+  }
+  [data-theme="dark"] .book-stage-wrap {
+    background: radial-gradient(circle at 50% 35%, rgba(56, 189, 248, 0.12), rgba(2, 6, 23, 0.7));
+  }
+  .book-flip-host {
+    margin: 0 auto;
+    user-select: none;
+  }
+  .book-page {
+    background: linear-gradient(135deg, #fffdf8 0%, #f7f1e3 100%);
+    color: #1e293b;
+    border: 1px solid #e2d9c5;
+    box-shadow: inset 0 0 28px rgba(120, 90, 40, 0.08);
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    cursor: pointer;
+  }
+  .book-page.--left {
+    box-shadow: inset -12px 0 22px -12px rgba(15, 23, 42, 0.18), inset 0 0 24px rgba(120, 90, 40, 0.06);
+  }
+  .book-page.--right {
+    box-shadow: inset 12px 0 22px -12px rgba(15, 23, 42, 0.18), inset 0 0 24px rgba(120, 90, 40, 0.06);
+  }
+  [data-theme="dark"] .book-page {
+    background: linear-gradient(135deg, #1e293b 0%, #131c2e 100%);
+    color: #e2e8f0;
+    border-color: #334155;
+    box-shadow: inset 0 0 28px rgba(0, 0, 0, 0.35);
+  }
+  .book-page-inner {
+    height: 100%;
+    padding: 18px 22px 14px;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    box-sizing: border-box;
+    overflow: hidden;
+  }
+  .book-page-header {
+    text-align: center;
+    font-size: 0.72rem;
+    font-weight: 800;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: #64748b;
+    padding-bottom: 8px;
+    border-bottom: 1px solid rgba(100, 116, 139, 0.22);
+    margin-bottom: 12px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  [data-theme="dark"] .book-page-header { color: #94a3b8; }
+  .book-page-body {
+    flex: 1 1 auto;
+    overflow-y: auto;
+    font-size: 0.94rem;
+    line-height: 1.62;
+    padding-right: 4px;
+  }
+  .book-page-body h2, .book-page-body h3, .book-page-body h4 {
+    margin: 8px 0 6px;
+    color: var(--primary);
+    font-size: 1.04rem;
+  }
+  .book-page-body p { margin: 0 0 10px; }
+  .book-page-body ul, .book-page-body ol { margin: 0 0 10px 18px; padding: 0; }
+  .book-page-body li { margin-bottom: 4px; }
+  .book-page-img {
+    margin: 0 0 12px;
+    border-radius: 10px;
+    overflow: hidden;
+    border: 1px solid rgba(100, 116, 139, 0.2);
+    background: rgba(255, 255, 255, 0.5);
+    text-align: center;
+  }
+  .book-page-img img {
+    max-height: 170px;
+    width: 100%;
+    object-fit: cover;
+    display: block;
+  }
+  .book-page-footer {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding-top: 8px;
+    border-top: 1px solid rgba(100, 116, 139, 0.18);
+    font-size: 0.76rem;
+    font-weight: 700;
+    color: #64748b;
+    margin-top: 8px;
+  }
+  [data-theme="dark"] .book-page-footer { color: #94a3b8; }
+
+  /* Sampul Depan & Belakang Buku */
+  .book-page.book-cover {
+    background: linear-gradient(145deg, #1d4ed8 0%, #0284c7 52%, #0f766e 100%);
+    color: #ffffff;
+    border: 2px solid rgba(255, 255, 255, 0.22);
+    box-shadow: inset 0 0 40px rgba(0, 0, 0, 0.25);
+  }
+  [data-theme="dark"] .book-page.book-cover {
+    background: linear-gradient(145deg, #1e3a8a 0%, #0369a1 55%, #115e59 100%);
+    color: #f8fafc;
+  }
+  .book-cover .book-page-header {
+    color: rgba(255, 255, 255, 0.85);
+    border-bottom-color: rgba(255, 255, 255, 0.22);
+  }
+  .book-cover .book-page-footer {
+    color: rgba(255, 255, 255, 0.85);
+    border-top-color: rgba(255, 255, 255, 0.22);
+  }
+  .book-cover-badge {
+    display: inline-block;
+    padding: 4px 12px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.18);
+    border: 1px solid rgba(255, 255, 255, 0.3);
+    font-size: 0.78rem;
+    font-weight: 800;
+    margin-bottom: 8px;
+  }
+  .book-cover-title {
+    font-family: 'Baloo 2', 'Nunito', sans-serif;
+    font-size: 1.32rem;
+    line-height: 1.24;
+    margin: 4px 0 8px;
+    color: #ffffff;
+  }
+  .book-cover-sub {
+    font-size: 0.86rem;
+    color: rgba(255, 255, 255, 0.9);
+    margin-bottom: 12px;
+  }
+  .book-video-box {
+    position: relative;
+    padding-bottom: 54%;
+    height: 0;
+    overflow: hidden;
+    border-radius: 12px;
+    border: 2px solid rgba(255, 255, 255, 0.35);
+    box-shadow: 0 10px 24px rgba(0, 0, 0, 0.25);
+    background: #0f172a;
+    margin-bottom: 10px;
+  }
+  .book-video-box iframe {
+    position: absolute;
+    top: 0; left: 0;
+    width: 100%; height: 100%;
+    border: 0;
+  }
+  .book-cover-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-top: 8px;
+  }
+  .book-cover .btn-cover-ghost {
+    background: rgba(255, 255, 255, 0.16);
+    color: #fff;
+    border: 1px solid rgba(255, 255, 255, 0.35);
+  }
+  .book-cover .btn-cover-ghost:hover {
+    background: rgba(255, 255, 255, 0.28);
+  }
+
+  /* Kontrol Navigasi Buku */
+  .book-controls {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin-top: 16px;
+  }
+  .book-page-indicator {
+    padding: 6px 14px;
+    border-radius: 999px;
+    background: var(--surface-soft, rgba(148, 163, 184, 0.14));
+    border: 1px solid var(--border);
+    font-weight: 800;
+    font-size: 0.88rem;
+    color: var(--text);
+  }
+  .book-tts-banner {
+    display: none;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    margin-top: 10px;
+    padding: 7px 14px;
+    border-radius: 999px;
+    background: rgba(14, 165, 233, 0.12);
+    border: 1px solid rgba(14, 165, 233, 0.35);
+    color: var(--primary);
+    font-size: 0.84rem;
+    font-weight: 700;
+  }
+  .book-tts-banner.active { display: inline-flex; }
+  .book-hint {
+    text-align: center;
+    font-size: 0.8rem;
+    color: var(--muted);
+    margin-top: 8px;
+  }
+  .book-fallback-wrap .book-page {
+    display: none;
+    max-width: 520px;
+    width: 100%;
+    min-height: 440px;
+    border-radius: 14px;
+    margin: 0 auto;
+  }
+  .book-fallback-wrap .book-page.is-active {
+    display: flex;
+    animation: bookFadeIn 0.28s ease;
+  }
+  @media (max-width: 680px) {
+    .book-viewer-card { padding: 12px 10px 14px; }
+    .book-stage-wrap { padding: 10px 6px; min-height: 410px; }
+    .book-page-inner { padding: 14px 14px 12px; }
+    .book-cover-title { font-size: 1.15rem; }
+  }
 </style>
