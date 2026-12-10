@@ -2035,19 +2035,19 @@
       APP._currentSpeakHtml = m.judul + '. ' + (m.isi_html || '');
       var pages = buildMateriBookPages(d);
 
-      var html = '<div class="flex justify-between items-center flex-wrap gap-1 mb-2">' +
-        '<button class="btn btn-outline btn-sm" onclick="openSiswaView(\'materi\',' + Number(m.bab_no) + ')">' + esc(t('s_back_bab', { n: Number(m.bab_no) })) + '</button>' +
-        '<div class="flex flex-wrap gap-1">' +
-          '<button class="btn btn-sm" onclick="openSiswaView(\'forum\',{babNo:' + Number(m.bab_no) + ',materiId:\'' + esc(m.id) + '\'})"><svg width="16" height="16"><use href="#ic-chat"></use></svg> ' + esc(t('forum_subbab_open_siswa')) + '</button>' +
-          '<button id="btnTtsToggle" class="btn btn-outline btn-sm" onclick="toggleBookSpeech()">' + esc(t('btn_listen')) + '</button>' +
-        '</div>' +
-      '</div>';
-
-      html += '<div class="book-viewer-card">';
-      html += '<div class="flex justify-between items-center flex-wrap gap-1 mb-2">' +
-        '<div><span class="pill">' + esc(t('bab_n', { n: Number(m.bab_no) })) + '</span><h2 style="margin-top:6px;">' + esc(m.judul) + '</h2></div>' +
-        (d.selesai ? '<span class="pill pill-success">' + esc(t('s_done_badge')) + '</span>' : '') +
-      '</div>';
+      var html = '<div class="book-viewer-card">' +
+        '<div class="book-topbar">' +
+          '<div class="book-topbar-title">' +
+            '<button class="btn btn-outline btn-sm" onclick="openSiswaView(\'materi\',' + Number(m.bab_no) + ')">' + esc(t('s_back_bab', { n: Number(m.bab_no) })) + '</button>' +
+            '<span class="pill small">' + esc(t('bab_n', { n: Number(m.bab_no) })) + '</span>' +
+            '<h2>' + esc(m.judul) + '</h2>' +
+            (d.selesai ? '<span class="pill pill-success small">' + esc(t('s_done_badge')) + '</span>' : '') +
+          '</div>' +
+          '<div class="flex flex-wrap gap-1">' +
+            '<button class="btn btn-sm" onclick="openSiswaView(\'forum\',{babNo:' + Number(m.bab_no) + ',materiId:\'' + esc(m.id) + '\'})"><svg width="16" height="16"><use href="#ic-chat"></use></svg> ' + esc(t('forum_subbab_open_siswa')) + '</button>' +
+            '<button id="btnTtsToggle" class="btn btn-outline btn-sm" onclick="toggleBookSpeech()">' + esc(t('btn_listen')) + '</button>' +
+          '</div>' +
+        '</div>';
 
       html += '<div class="book-stage-wrap"><div id="materiBookHost" class="book-flip-host">';
       pages.forEach(function (pg, idx) {
@@ -2065,11 +2065,10 @@
         '<span id="bookPageIndicator" class="book-page-indicator">' + esc(t('book_page_of', { cur: 1, total: pages.length })) + '</span>' +
         '<button id="btnBookNext" class="btn btn-sm" onclick="flipBookStep(1)">' + esc(t('book_next_page')) + '</button>' +
       '</div>';
-      html += '<div class="book-hint">' + esc(t('book_hint')) + '</div>';
       html += '</div>';
 
       document.getElementById('siswaMain').innerHTML = html;
-      initMateriFlipBook(pages);
+      initMateriFlipBook(pages, d._targetStartPage || 0);
     });
   }
 
@@ -2077,16 +2076,16 @@
     var m = d.materi;
     var babNo = Number(m.bab_no);
     var babTitle = (d.bab && d.bab.judul) ? d.bab.judul : t('bab_n', { n: babNo });
-    var headerTitle = t('bab_n', { n: babNo }) + ' • ' + m.judul;
+    var list = (d.babMateri && d.babMateri.length) ? d.babMateri : [Object.assign({}, m, { youtubeId: d.youtubeId, selesai: d.selesai })];
     var pages = [];
 
     // Halaman 1: Sampul Depan & Video Pembelajaran
     var coverBody = '<div class="book-cover-badge">' + esc(t('book_badge')) + '</div>' +
-      '<div class="book-cover-title">' + esc(m.judul) + '</div>' +
-      '<div class="book-cover-sub">' + esc(t('bab_n', { n: babNo }) + ' — ' + babTitle) + '</div>';
+      '<div class="book-cover-title">' + esc(t('bab_n', { n: babNo }) + ': ' + babTitle) + '</div>' +
+      '<div class="book-cover-sub">' + esc(m.judul) + '</div>';
 
     if (d.youtubeId) {
-      coverBody += '<div class="small" style="font-weight:700;margin-bottom:6px;opacity:.92;">🎬 ' + esc(t('book_video_label')) + '</div>' +
+      coverBody += '<div class="small" style="font-weight:700;margin-bottom:4px;opacity:.92;">🎬 ' + esc(t('book_video_label')) + '</div>' +
         '<div class="book-video-box" onclick="event.stopPropagation();">' +
           '<iframe src="https://www.youtube.com/embed/' + esc(d.youtubeId) + '" allowfullscreen></iframe>' +
         '</div>';
@@ -2095,7 +2094,7 @@
         '<a class="btn btn-sm btn-cover-ghost" target="_blank" rel="noopener" href="' + esc(m.video_url) + '">' + esc(t('book_open_video')) + '</a>' +
       '</div>';
     } else {
-      coverBody += '<p style="opacity:.9;font-size:.9rem;margin-top:10px;">' + esc(t('book_no_video')) + '</p>';
+      coverBody += '<p style="opacity:.9;font-size:.86rem;margin-top:8px;">' + esc(t('book_no_video')) + '</p>';
     }
 
     if (m.pdf_url) {
@@ -2106,85 +2105,129 @@
 
     pages.push({
       isCover: true,
-      speakText: t('bab_n', { n: babNo }) + '. ' + m.judul + '. ' + babTitle,
+      speakText: t('bab_n', { n: babNo }) + '. ' + babTitle + '. ' + m.judul,
       html: '<div class="book-page-header">' + esc(t('book_cover_title')) + '</div>' +
         '<div class="book-page-body">' + coverBody + '</div>' +
         '<div class="book-page-footer"><span>MathSmart</span><span>1</span></div>'
     });
 
-    // Halaman Konten: pecah isi_html menjadi halaman-halaman buku paket
-    var rendered = renderMathText(m.isi_html || '', true);
-    var tmp = document.createElement('div');
-    tmp.innerHTML = rendered;
-    var blocks = [];
-    Array.prototype.forEach.call(tmp.childNodes, function (node) {
-      if (node.nodeType === 1) {
-        blocks.push({ html: node.outerHTML, text: (node.textContent || '').trim(), tag: node.tagName });
-      } else if (node.nodeType === 3 && node.textContent.trim()) {
-        blocks.push({ html: '<p>' + esc(node.textContent.trim()) + '</p>', text: node.textContent.trim(), tag: 'P' });
+    // Halaman 2: Daftar Isi Materi dalam Bab ini (placeholder, diisi setelah semua halaman terhitung)
+    var tocPageIdx = pages.length;
+    pages.push({ isCover: true, speakText: '', html: '' });
+
+    var startPageMap = {};
+    list.forEach(function (mat, mIdx) {
+      startPageMap[String(mat.id)] = pages.length;
+      var headerTitle = t('bab_n', { n: babNo }) + ' • ' + mat.judul;
+      var rendered = renderMathText(mat.isi_html || '', true);
+      var tmp = document.createElement('div');
+      tmp.innerHTML = rendered;
+      var blocks = [];
+      Array.prototype.forEach.call(tmp.childNodes, function (node) {
+        if (node.nodeType === 1) {
+          blocks.push({ html: node.outerHTML, text: (node.textContent || '').trim(), tag: node.tagName });
+        } else if (node.nodeType === 3 && node.textContent.trim()) {
+          blocks.push({ html: '<p>' + esc(node.textContent.trim()) + '</p>', text: node.textContent.trim(), tag: 'P' });
+        }
+      });
+
+      var chunks = [];
+      var curHtml = '';
+      var curText = '';
+      var curChars = 0;
+      var maxCharsFirst = mat.gambar_url ? 360 : 540;
+      var maxCharsNormal = 560;
+
+      blocks.forEach(function (blk, idx) {
+        var limit = chunks.length === 0 ? maxCharsFirst : maxCharsNormal;
+        var isHeading = /^H[1-4]$/.test(blk.tag);
+        if (curChars > 0 && !isHeading && (curChars + blk.text.length > limit)) {
+          chunks.push({ html: curHtml, text: curText });
+          curHtml = '';
+          curText = '';
+          curChars = 0;
+        }
+        curHtml += blk.html;
+        curText += (curText ? ' ' : '') + blk.text;
+        curChars += blk.text.length || 60;
+
+        if (isHeading && idx < blocks.length - 1) return;
+        if (curChars >= limit && idx < blocks.length - 1) {
+          chunks.push({ html: curHtml, text: curText });
+          curHtml = '';
+          curText = '';
+          curChars = 0;
+        }
+      });
+      if (curHtml || chunks.length === 0) {
+        chunks.push({ html: curHtml || '<p>-</p>', text: curText });
       }
-    });
 
-    var chunks = [];
-    var curHtml = '';
-    var curText = '';
-    var curChars = 0;
-    var maxCharsFirst = m.gambar_url ? 420 : 620;
-    var maxCharsNormal = 640;
+      chunks.forEach(function (ch, idx) {
+        var pageNum = pages.length + 1;
+        var titleBanner = idx === 0
+          ? '<div style="margin-bottom:6px;"><span class="pill small">' + esc(t('bab_n', { n: babNo })) + ' • Materi ' + (mIdx + 1) + '</span><h3 style="margin:4px 0 2px;">' + esc(mat.judul) + '</h3></div>'
+          : '';
+        var imgBlock = (idx === 0 && mat.gambar_url)
+          ? '<div class="book-page-img" onclick="event.stopPropagation();">' + renderIllustrationHtml(mat.gambar_url, mat.judul, 145) + '</div>'
+          : '';
+        var videoLink = (idx === 0 && mat.video_url && String(mat.id) !== String(m.id))
+          ? '<div class="mb-1" onclick="event.stopPropagation();"><a class="btn btn-outline btn-sm" target="_blank" rel="noopener" href="' + esc(mat.video_url) + '">' + esc(t('book_open_video')) + '</a></div>'
+          : '';
+        var doneAction = (idx === chunks.length - 1)
+          ? '<div class="mt-2" onclick="event.stopPropagation();">' +
+              (mat.selesai
+                ? '<span class="pill pill-success small">' + esc(t('s_already_done_msg')) + '</span>'
+                : '<button class="btn btn-sm btn-success" onclick="markMateriSelesai(\'' + esc(mat.id) + '\')">' + esc(t('s_mark_done_btn')) + '</button>') +
+            '</div>'
+          : '';
 
-    blocks.forEach(function (blk, idx) {
-      var limit = chunks.length === 0 ? maxCharsFirst : maxCharsNormal;
-      var isHeading = /^H[1-4]$/.test(blk.tag);
-      if (curChars > 0 && !isHeading && (curChars + blk.text.length > limit)) {
-        chunks.push({ html: curHtml, text: curText });
-        curHtml = '';
-        curText = '';
-        curChars = 0;
-      }
-      curHtml += blk.html;
-      curText += (curText ? ' ' : '') + blk.text;
-      curChars += blk.text.length || 60;
-
-      if (isHeading && idx < blocks.length - 1) return;
-      if (curChars >= limit && idx < blocks.length - 1) {
-        chunks.push({ html: curHtml, text: curText });
-        curHtml = '';
-        curText = '';
-        curChars = 0;
-      }
-    });
-    if (curHtml || chunks.length === 0) {
-      chunks.push({ html: curHtml || '<p>-</p>', text: curText });
-    }
-
-    chunks.forEach(function (ch, idx) {
-      var pageNum = pages.length + 1;
-      var imgBlock = (idx === 0 && m.gambar_url)
-        ? '<div class="book-page-img" onclick="event.stopPropagation();">' + renderIllustrationHtml(m.gambar_url, m.judul, 170) + '</div>'
-        : '';
-      pages.push({
-        isCover: false,
-        speakText: ch.text,
-        html: '<div class="book-page-header">' + esc(headerTitle) + '</div>' +
-          '<div class="book-page-body">' + imgBlock + ch.html + '</div>' +
-          '<div class="book-page-footer"><span>MathSmart</span><span>' + pageNum + '</span></div>'
+        pages.push({
+          isCover: false,
+          speakText: (idx === 0 ? mat.judul + '. ' : '') + ch.text,
+          html: '<div class="book-page-header">' + esc(headerTitle) + '</div>' +
+            '<div class="book-page-body">' + titleBanner + imgBlock + videoLink + ch.html + doneAction + '</div>' +
+            '<div class="book-page-footer"><span>MathSmart</span><span>' + pageNum + '</span></div>'
+        });
       });
     });
 
-    // Halaman Terakhir: Rangkuman & Tombol Selesai
+    // Isi Halaman Daftar Isi (halaman 2)
+    var tocHtml = '<div class="book-cover-badge">' + esc(t('bab_n', { n: babNo })) + '</div>' +
+      '<div class="book-cover-title" style="font-size:1.12rem;margin-bottom:4px;">Daftar Materi (' + list.length + ')</div>' +
+      '<div class="book-toc-list" onclick="event.stopPropagation();">' +
+      list.map(function (mat, idx) {
+        var pgTarget = startPageMap[String(mat.id)] || 2;
+        var mark = mat.selesai ? '✓' : (idx + 1) + '.';
+        return '<button type="button" class="book-toc-item" onclick="flipBookToPage(' + pgTarget + ',false)">' +
+          '<span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">' + esc(mark + ' ' + mat.judul) + '</span>' +
+          '<span style="opacity:.85;flex-shrink:0;">Hal. ' + (pgTarget + 1) + '</span>' +
+        '</button>';
+      }).join('') +
+      '</div>';
+
+    pages[tocPageIdx] = {
+      isCover: true,
+      speakText: 'Daftar materi ' + t('bab_n', { n: babNo }) + '. ' + list.map(function (mat) { return mat.judul; }).join('. '),
+      html: '<div class="book-page-header">' + esc(t('s_materi_list')) + '</div>' +
+        '<div class="book-page-body">' + tocHtml + '</div>' +
+        '<div class="book-page-footer"><span>MathSmart</span><span>2</span></div>'
+    };
+
+    // Halaman Terakhir: Rangkuman & Penyelesaian
     var lastNum = pages.length + 1;
     var backActions = d.selesai
       ? '<div class="pill pill-success" style="background:rgba(34,197,94,.22);color:#fff;border:1px solid rgba(255,255,255,.4);">' + esc(t('s_already_done_msg')) + '</div>'
-      : '<button class="btn btn-success" onclick="event.stopPropagation();markMateriSelesai(\'' + esc(m.id) + '\')">' + esc(t('s_mark_done_btn')) + '</button>';
+      : '<button class="btn btn-success btn-sm" onclick="event.stopPropagation();markMateriSelesai(\'' + esc(m.id) + '\')">' + esc(t('s_mark_done_btn')) + '</button>';
 
     pages.push({
       isCover: true,
       speakText: t('book_back_cover_title') + '. ' + t('book_back_cover_desc'),
       html: '<div class="book-page-header">' + esc(t('book_back_cover_title')) + '</div>' +
-        '<div class="book-page-body" style="display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;gap:12px;">' +
-          '<div style="font-size:2.4rem;">📘✨</div>' +
-          '<div class="book-cover-title" style="margin:0;">' + esc(t('book_back_cover_title')) + '</div>' +
-          '<p style="opacity:.92;max-width:300px;">' + esc(t('book_back_cover_desc')) + '</p>' +
+        '<div class="book-page-body" style="display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;gap:10px;">' +
+          '<div style="font-size:2rem;">📘✨</div>' +
+          '<div class="book-cover-title" style="margin:0;font-size:1.15rem;">' + esc(t('book_back_cover_title')) + '</div>' +
+          '<p style="opacity:.92;max-width:280px;font-size:.86rem;">' + esc(t('book_back_cover_desc')) + '</p>' +
           '<div onclick="event.stopPropagation();">' + backActions + '</div>' +
           '<div class="book-cover-actions" style="justify-content:center;" onclick="event.stopPropagation();">' +
             '<button class="btn btn-sm btn-cover-ghost" onclick="openSiswaView(\'forum\',{babNo:' + babNo + ',materiId:\'' + esc(m.id) + '\'})">' + esc(t('forum_subbab_open_siswa')) + '</button>' +
@@ -2194,21 +2237,30 @@
         '<div class="book-page-footer"><span>MathSmart</span><span>' + lastNum + '</span></div>'
     });
 
+    // Jika bukan materi pertama di Bab, buka langsung di halaman materi yang diklik
+    d._targetStartPage = (list.length > 1 && String(list[0].id) !== String(m.id))
+      ? (startPageMap[String(m.id)] || 0)
+      : 0;
+
     return pages;
   }
 
-  function initMateriFlipBook(pages) {
+  function initMateriFlipBook(pages, startPage) {
     var host = document.getElementById('materiBookHost');
     if (!host) return;
     var wrapWidth = (host.parentElement && host.parentElement.clientWidth) ? host.parentElement.clientWidth : 800;
     var isMobile = wrapWidth < 680;
-    var pageW = isMobile ? Math.max(260, Math.min(400, wrapWidth - 16)) : Math.min(430, Math.floor((wrapWidth - 32) / 2));
-    var pageH = isMobile ? 430 : Math.max(430, Math.min(520, Math.round(pageW * 1.2)));
+    var topEl = document.querySelector('.siswa-sticky-top');
+    var topH = topEl ? topEl.getBoundingClientRect().height : 122;
+    var availH = Math.max(290, window.innerHeight - topH - 148);
+    var pageH = isMobile ? 390 : Math.max(300, Math.min(440, availH));
+    var pageW = isMobile ? Math.max(260, Math.min(390, wrapWidth - 16)) : Math.min(Math.floor((wrapWidth - 36) / 2), Math.round(pageH * 0.94));
+    var initIdx = Math.max(0, Math.min(pages.length - 1, Number(startPage || 0)));
 
     APP._bookState = {
       pageFlip: null,
       pages: pages,
-      currentPage: 0,
+      currentPage: initIdx,
       totalPages: pages.length,
       autoFlipping: false
     };
@@ -2220,11 +2272,12 @@
           height: pageH,
           size: 'stretch',
           minWidth: 250,
-          maxWidth: 460,
-          minHeight: 380,
-          maxHeight: 560,
+          maxWidth: 450,
+          minHeight: 280,
+          maxHeight: 460,
           maxShadowOpacity: 0.45,
           showCover: true,
+          startPage: initIdx,
           mobileScrollSupport: false,
           usePortrait: isMobile,
           flippingTime: 600,
@@ -2254,7 +2307,7 @@
     host.classList.add('book-fallback-wrap');
     var pageEls = host.querySelectorAll('.book-page');
     Array.prototype.forEach.call(pageEls, function (el, idx) {
-      if (idx === 0) el.classList.add('is-active');
+      if (idx === initIdx) el.classList.add('is-active');
       el.addEventListener('click', function () {
         if (APP._bookState && APP._bookState.currentPage + 1 < APP._bookState.totalPages) {
           flipBookStep(1);

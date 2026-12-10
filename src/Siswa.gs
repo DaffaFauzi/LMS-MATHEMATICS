@@ -108,16 +108,37 @@ function siswaGetMateriDetail(session, materiId) {
   if (!found) throw new Error('Materi tidak ditemukan atau tidak tersedia untuk kelas Anda.');
 
   var bab = listBabAll().filter(function (b) { return b.no === Number(found.bab_no); })[0] || null;
-  var done = readSheet('ProgresMateri', true).some(function (pm) {
-    return String(pm.siswa_id) === String(session.user.id) &&
-      String(pm.materi_id) === String(materiId) && asBool(pm.selesai);
+  var progresRows = readSheet('ProgresMateri', true).filter(function (pm) {
+    return String(pm.siswa_id) === String(session.user.id) && asBool(pm.selesai);
   });
+  var doneMap = {};
+  for (var j = 0; j < progresRows.length; j++) doneMap[String(progresRows[j].materi_id)] = true;
+
+  var babMateri = visible
+    .filter(function (m) { return Number(m.bab_no) === Number(found.bab_no); })
+    .sort(function (a, b) { return Number(a.urutan) - Number(b.urutan); })
+    .map(function (m) {
+      return {
+        id: m.id,
+        bab_no: Number(m.bab_no),
+        urutan: Number(m.urutan),
+        judul: m.judul,
+        deskripsi: m.deskripsi,
+        gambar_url: m.gambar_url || '',
+        video_url: m.video_url || '',
+        pdf_url: m.pdf_url || '',
+        isi_html: m.isi_html || '',
+        youtubeId: parseYouTubeId(m.video_url),
+        selesai: Boolean(doneMap[String(m.id)])
+      };
+    });
 
   return {
     materi: found,
     bab: bab,
+    babMateri: babMateri,
     youtubeId: parseYouTubeId(found.video_url),
-    selesai: done
+    selesai: Boolean(doneMap[String(materiId)])
   };
 }
 
